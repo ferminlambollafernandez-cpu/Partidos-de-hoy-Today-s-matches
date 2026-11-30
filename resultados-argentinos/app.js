@@ -360,15 +360,17 @@ function renderPrediction(event) {
   const { home, away } = getParticipants(event);
   const homeName = home.team?.shortDisplayName || home.team?.displayName || home.team?.name || 'Local';
   const awayName = away.team?.shortDisplayName || away.team?.displayName || away.team?.name || 'Visitante';
-  const homeContext = entry.teams.home.context.matches >= 2 ? entry.teams.home.context : entry.teams.home.overall;
-  const awayContext = entry.teams.away.context.matches >= 2 ? entry.teams.away.context : entry.teams.away.overall;
+  const homeContext = entry.prediction.neutral ? entry.teams.home.overall : (entry.teams.home.context.matches >= 2 ? entry.teams.home.context : entry.teams.home.overall);
+  const awayContext = entry.prediction.neutral ? entry.teams.away.overall : (entry.teams.away.context.matches >= 2 ? entry.teams.away.context : entry.teams.away.overall);
+  const homeRole = entry.prediction.neutral ? 'EQUIPO 1' : 'LOCAL';
+  const awayRole = entry.prediction.neutral ? 'EQUIPO 2' : 'VISITANTE';
   const note = entry.prediction.neutral
     ? 'Cancha neutral: se comparó la forma general de ambos equipos, sin ventaja de local.'
     : entry.prediction.usesFallback ? 'Se completó con la forma general porque faltan partidos suficientes en esa condición.' : 'Basada en los últimos partidos de local y visitante disponibles.';
 
   return '<section class="detail-section prediction-section"><div class="detail-section-title"><h4>PREDICCIÓN DE RESULTADO</h4><span>ESTIMACIÓN' + (entry.prediction.neutral ? ' · CANCHA NEUTRAL' : '') + '</span></div>'
     + '<div class="prediction-score"><span>' + safe(homeName) + '</span><strong>' + safe(entry.prediction.home + ' – ' + entry.prediction.away) + '</strong><span>' + safe(awayName) + '</span></div>'
-    + '<div class="prediction-teams"><article><b>' + safe(homeName) + ' · LOCAL</b>' + renderPredictionMetric(homeContext) + '</article><article><b>' + safe(awayName) + ' · VISITANTE</b>' + renderPredictionMetric(awayContext) + '</article></div>'
+    + '<div class="prediction-teams"><article><b>' + safe(homeName) + ' · ' + homeRole + '</b>' + renderPredictionMetric(homeContext) + '</article><article><b>' + safe(awayName) + ' · ' + awayRole + '</b>' + renderPredictionMetric(awayContext) + '</article></div>'
     + '<p class="prediction-note">' + safe(note + ' Muestra: ' + entry.prediction.sample + ' partidos comparables. No es un resultado confirmado.') + '</p></section>';
 }
 async function loadPrediction(event) {
