@@ -325,11 +325,18 @@ function predictionTeamData(payloads, teamId, targetDate, preferredSide) {
 function isNeutralVenue(event) {
   const competition = getCompetition(event);
   const venue = competition.venue || event.venue || {};
+  const leagueId = String(event._leagueId || '');
+  const competitionName = String(event.league?.name || competition.league?.name || competition.name || '');
   const values = [
     event.neutralSite, event.neutral, competition.neutralSite, competition.neutral,
-    venue.neutralSite, venue.neutral, venue.type, venue.displayName, venue.fullName
+    venue.neutralSite, venue.neutral, venue.type, venue.displayName, venue.fullName,
+    competitionName
   ];
-  return values.some(value => value === true) || /\bneutral(?:\s+site|\s+venue)?\b|cancha\s+neutral/i.test(values.filter(Boolean).join(' '));
+  const sourceMarksNeutral = values.some(value => value === true)
+    || /\bneutral(?:\s+site|\s+venue)?\b|cancha\s+neutral/i.test(values.filter(Boolean).join(' '));
+  // ESPN no siempre marca la sede de la Copa Argentina; sus cruces se disputan en sede neutral.
+  const copaArgentinaNeutral = leagueId === 'arg.copa' || /copa\s+argentina/i.test(competitionName);
+  return sourceMarksNeutral || copaArgentinaNeutral;
 }
 function predictionExpectedGoals(home, away, neutral = false) {
   const homeContext = neutral ? home.overall : (home.context.matches >= 2 ? home.context : home.overall);
