@@ -369,8 +369,8 @@ function renderPrediction(event) {
   const awayName = away.team?.shortDisplayName || away.team?.displayName || away.team?.name || 'Visitante';
   const homeContext = entry.prediction.neutral ? entry.teams.home.overall : (entry.teams.home.context.matches >= 2 ? entry.teams.home.context : entry.teams.home.overall);
   const awayContext = entry.prediction.neutral ? entry.teams.away.overall : (entry.teams.away.context.matches >= 2 ? entry.teams.away.context : entry.teams.away.overall);
-  const homeRole = entry.prediction.neutral ? 'EQUIPO 1' : 'LOCAL';
-  const awayRole = entry.prediction.neutral ? 'EQUIPO 2' : 'VISITANTE';
+  const homeRole = entry.prediction.neutral ? 'GENERAL' : 'LOCAL';
+  const awayRole = entry.prediction.neutral ? 'GENERAL' : 'VISITANTE';
   const note = entry.prediction.neutral
     ? 'Cancha neutral: se comparó la forma general de ambos equipos, sin ventaja de local.'
     : entry.prediction.usesFallback ? 'Se completó con la forma general porque faltan partidos suficientes en esa condición.' : 'Basada en los últimos partidos de local y visitante disponibles.';
