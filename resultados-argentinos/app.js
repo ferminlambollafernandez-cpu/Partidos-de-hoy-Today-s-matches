@@ -1829,12 +1829,6 @@ function renderMatchDetails(event) {
   if (phase !== 'finished' && !state.predictions?.[String(event.id)] && !state.predictionLoading?.[String(event.id)]) loadPrediction(event);
   const substitutions = collectSubstitutions(state.matchDetails, event);
   const loading = state.matchDetailsLoading && !state.matchDetails;
-  const lineupStatus = lineups.confirmed ? 'CONFIRMADAS'
-    : phase === 'upcoming' ? 'NO CONFIRMADAS'
-    : state.matchDetailsError ? 'NO DISPONIBLES' : 'SIN PUBLICAR';
-  const lineupContent = lineups.confirmed
-    ? '<div class="lineup-teams">' + renderLineupSide(homeName, lineups.home, 'home', home, event._leagueId) + renderLineupSide(awayName, lineups.away, 'away', away, event._leagueId) + '</div>'
-    : '<div class="detail-note">' + (loading ? 'Consultando la información del partido…' : phase === 'upcoming' ? 'Las alineaciones todavía no fueron confirmadas.' : state.matchDetailsError ? 'No se pudieron cargar las alineaciones.' : 'La fuente todavía no publicó las alineaciones.') + '</div>';
   const substitutionsContent = substitutions.length
     ? '<ol class="substitution-list">' + substitutions.map(item => '<li><b>' + safe(item.minute || 'CAMBIO') + '</b>' + (item.incoming && item.outgoing
       ? '<span class="substitution-pair"><span class="substitution-player entering"><i aria-hidden="true">↑</i><strong>' + safe(item.incoming) + '</strong></span><span class="substitution-player leaving"><i aria-hidden="true">↓</i><strong>' + safe(item.outgoing) + '</strong></span></span>'
