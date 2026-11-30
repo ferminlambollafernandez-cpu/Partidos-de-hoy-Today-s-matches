@@ -322,18 +322,28 @@ function predictionTeamData(payloads, teamId, targetDate, preferredSide) {
   const contextualRows = unique.filter(item => item.side === preferredSide).slice(0, 5);
   return { context: predictionSummary(contextualRows), overall, preferredSide };
 }
-function predictionExpectedGoals(home, away) {
-  const homeContext = home.context.matches >= 2 ? home.context : home.overall;
-  const awayContext = away.context.matches >= 2 ? away.context : away.overall;
+function isNeutralVenue(event) {
+  const competition = getCompetition(event);
+  const venue = competition.venue || event.venue || {};
+  const values = [
+    event.neutralSite, event.neutral, competition.neutralSite, competition.neutral,
+    venue.neutralSite, venue.neutral, venue.type, venue.displayName, venue.fullName
+  ];
+  return values.some(value => value === true) || /\bneutral(?:\s+site|\s+venue)?\b|cancha\s+neutral/i.test(values.filter(Boolean).join(' '));
+}
+function predictionExpectedGoals(home, away, neutral = false) {
+  const homeContext = neutral ? home.overall : (home.context.matches >= 2 ? home.context : home.overall);
+  const awayContext = neutral ? away.overall : (away.context.matches >= 2 ? away.context : away.overall);
   const fallback = 1.2;
   const homeAttack = homeContext.avgFor ?? fallback;
   const homeDefense = homeContext.avgAgainst ?? fallback;
   const awayAttack = awayContext.avgFor ?? fallback;
   const awayDefense = awayContext.avgAgainst ?? fallback;
-  const homeExpected = homeAttack * 0.55 + awayDefense * 0.45 + 0.15;
+  const homeAdvantage = neutral ? 0 : 0.15;
+  const homeExpected = homeAttack * 0.55 + awayDefense * 0.45 + homeAdvantage;
   const awayExpected = awayAttack * 0.55 + homeDefense * 0.45;
   const clamp = value => Math.max(0, Math.min(5, Math.round(value)));
-  return { home: clamp(homeExpected), away: clamp(awayExpected), sample: Math.min(homeContext.matches, awayContext.matches), usesFallback: home.context.matches < 2 || away.context.matches < 2 };
+  return { home: clamp(homeExpected), away: clamp(awayExpected), sample: Math.min(homeContext.matches, awayContext.matches), usesFallback: neutral || home.context.matches < 2 || away.context.matches < 2, neutral };
 }
 function renderPredictionMetric(summary) {
   return '<div class="prediction-team-stats"><span><b>' + safe(summary.form) + '</b><small>FORMA</small></span>'
@@ -352,8 +362,11 @@ function renderPrediction(event) {
   const awayName = away.team?.shortDisplayName || away.team?.displayName || away.team?.name || 'Visitante';
   const homeContext = entry.teams.home.context.matches >= 2 ? entry.teams.home.context : entry.teams.home.overall;
   const awayContext = entry.teams.away.context.matches >= 2 ? entry.teams.away.context : entry.teams.away.overall;
-  const note = entry.prediction.usesFallback ? 'Se completó con la forma general porque faltan partidos suficientes en esa condición.' : 'Basada en los últimos partidos de local y visitante disponibles.';
-  return '<section class="detail-section prediction-section"><div class="detail-section-title"><h4>PREDICCIÓN DE RESULTADO</h4><span>ESTIMACIÓN</span></div>'
+  const note = entry.prediction.neutral
+    ? 'Cancha neutral: se comparó la forma general de ambos equipos, sin ventaja de local.'
+    : entry.prediction.usesFallback ? 'Se completó con la forma general porque faltan partidos suficientes en esa condición.' : 'Basada en los últimos partidos de local y visitante disponibles.';
+
+  return '<section class="detail-section prediction-section"><div class="detail-section-title"><h4>PREDICCIÓN DE RESULTADO</h4><span>ESTIMACIÓN' + (entry.prediction.neutral ? ' · CANCHA NEUTRAL' : '') + '</span></div>'
     + '<div class="prediction-score"><span>' + safe(homeName) + '</span><strong>' + safe(entry.prediction.home + ' – ' + entry.prediction.away) + '</strong><span>' + safe(awayName) + '</span></div>'
     + '<div class="prediction-teams"><article><b>' + safe(homeName) + ' · LOCAL</b>' + renderPredictionMetric(homeContext) + '</article><article><b>' + safe(awayName) + ' · VISITANTE</b>' + renderPredictionMetric(awayContext) + '</article></div>'
     + '<p class="prediction-note">' + safe(note + ' Muestra: ' + entry.prediction.sample + ' partidos comparables. No es un resultado confirmado.') + '</p></section>';
@@ -379,7 +392,7 @@ async function loadPrediction(event) {
     const homeData = predictionTeamData(payloads[0], homeId, targetDate, 'home');
     const awayData = predictionTeamData(payloads[1], awayId, targetDate, 'away');
     if (!homeData.overall.matches && !awayData.overall.matches) throw new Error('Sin resultados recientes.');
-    state.predictions[id] = { teams: { home: homeData, away: awayData }, prediction: predictionExpectedGoals(homeData, awayData), updatedAt: Date.now() };
+    state.predictions[id] = { teams: { home: homeData, away: awayData }, prediction: predictionExpectedGoals(homeData, awayData, isNeutralVenue(event)), updatedAt: Date.now() };
   } catch (error) {
     state.predictions[id] = { prediction: null, error: true, updatedAt: Date.now() };
     console.warn('No se pudo calcular la predicción.', error);
@@ -813,6 +826,13 @@ function extractMatchLineups(payload, event) {
   const awayPlayers = teams.get(awayId)?.players || [];
   return { home: homePlayers, away: awayPlayers, confirmed: homePlayers.length >= 11 && awayPlayers.length >= 11 };
 }
+function surnameOnly(value) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const withoutSuffix = text.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const parts = withoutSuffix.split(' ').filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1].replace(/[.,;:!?]+$/, '') : withoutSuffix;
+}
 function collectSubstitutions(payload, event) {
   const items = [];
   const seen = new Set();
@@ -828,22 +848,32 @@ function collectSubstitutions(payload, event) {
     }
     const type = typeof value.type === 'string' ? value.type : [value.type?.name, value.type?.text, value.type?.abbreviation].filter(Boolean).join(' ');
     const text = value.text || value.shortText || value.description || value.headline || value.detail || '';
-    const matchText = `${type} ${text} ${value.playType || value.eventType || ''}`;
-    if (/substitut|replac|cambio|sustituc|ingresa|sale del campo/i.test(matchText)) {
+    const matchText = type + ' ' + text + ' ' + (value.playType || value.eventType || '');
+    if (/substitut|replac|cambio|sustituc|ingresa|entra|sale del campo|sale\s/i.test(matchText)) {
       const involved = (value.athletesInvolved || value.athletes || value.participants || [])
         .map(person => person.athlete || person)
-        .map(person => person.displayName || person.fullName || person.name).filter(Boolean);
+        .map(person => surnameOnly(person.displayName || person.fullName || person.name)).filter(Boolean);
       const description = text && !/^substitution$|^cambio$/i.test(text) ? text
-        : involved.length ? `Cambio registrado: ${involved.join(' · ')}`
+        : involved.length ? 'Cambio registrado: ' + involved.join(' · ')
         : 'Cambio registrado';
       const spanishChange = text.match(/(?:entra|ingresa)\s+(?:al\s+campo\s+)?(.+?)\s+sustituyendo\s+a\s+(.+?)(?:[.!?,;]|$)/i);
+      const spanishExitFirst = text.match(/(?:sale|sale\s+del\s+campo|se\s+retira)\s+(.+?)(?:[.!?,;]|\s+y\s+)\s*(?:entra|ingresa)\s+(?:al\s+campo\s+)?(.+?)(?:[.!?,;]|$)/i);
       const englishChange = text.match(/(?:enters?|comes on)\s+(.+?)\s+(?:for|replacing)\s+(.+?)(?:[.!?,;]|$)/i);
-      const namesMatch = spanishChange || englishChange;
-      const incoming = namesMatch ? namesMatch[1].trim() : '';
-      const outgoing = namesMatch ? namesMatch[2].trim() : '';
+      let incoming = '';
+      let outgoing = '';
+      if (spanishChange) {
+        incoming = surnameOnly(spanishChange[1]);
+        outgoing = surnameOnly(spanishChange[2]);
+      } else if (spanishExitFirst) {
+        outgoing = surnameOnly(spanishExitFirst[1]);
+        incoming = surnameOnly(spanishExitFirst[2]);
+      } else if (englishChange) {
+        incoming = surnameOnly(englishChange[1]);
+        outgoing = surnameOnly(englishChange[2]);
+      }
       const minute = value.clock?.displayValue || value.time?.displayValue || value.minute?.displayValue || value.displayClock
-        || (Number.isFinite(Number(value.minute)) ? `${value.minute}'` : '');
-      const id = String(value.id || `${minute}|${description}`);
+        || (Number.isFinite(Number(value.minute)) ? String(value.minute) + "'" : '');
+      const id = String(value.id || (minute + '|' + description));
       if (!seen.has(id)) {
         seen.add(id);
         items.push({ minute, description, incoming, outgoing });
@@ -1795,7 +1825,6 @@ function renderMatchDetails(event) {
   if (!state.weather?.[String(event.id)] && !state.weatherLoading?.[String(event.id)]) loadMatchWeather(event);
   if (!state.headToHead?.[String(event.id)] && !state.headToHeadLoading?.[String(event.id)]) loadHeadToHead(event);
   if (phase !== 'finished' && !state.predictions?.[String(event.id)] && !state.predictionLoading?.[String(event.id)]) loadPrediction(event);
-  const lineups = extractMatchLineups(state.matchDetails, event);
   const substitutions = collectSubstitutions(state.matchDetails, event);
   const loading = state.matchDetailsLoading && !state.matchDetails;
   const lineupStatus = lineups.confirmed ? 'CONFIRMADAS'
@@ -1818,7 +1847,6 @@ function renderMatchDetails(event) {
     + (phase === 'finished' ? '' : renderPrediction(event))
     + renderHeadToHead(event)
     + renderPlayerRatings(event)
-    + '<section class="detail-section"><div class="detail-section-title"><h4>ALINEACIONES</h4><span class="' + (lineups.confirmed ? 'confirmed' : '') + '">' + lineupStatus + '</span></div>' + lineupContent + '</section>'
     + '<section class="detail-section"><div class="detail-section-title"><h4>CAMBIOS</h4><span>' + substitutions.length + '</span></div>' + substitutionsContent + '</section>'
     + '</aside>';
 }
@@ -1836,7 +1864,7 @@ function renderMatch(event) {
   const scoreMarkup = phase === 'upcoming' || homeScore == null || awayScore == null
     ? '<span class="dash">–</span>'
     : `<span>${safe(homeScore)}</span><span class="dash">–</span><span>${safe(awayScore)}</span>`;
-  return `<article class="match-row ${state.followedMatchIds.has(String(event.id)) ? 'is-followed' : ''} ${phase === 'live' ? 'is-live' : ''} ${String(state.selectedMatchId) === String(event.id) ? 'is-selected' : ''}" data-state="${phase}" data-match-id="${safe(event.id || '')}" role="button" tabindex="0" aria-expanded="${String(state.selectedMatchId) === String(event.id)}" aria-label="Ver alineaciones y cambios de ${safe(home.team?.displayName || home.team?.name || 'equipo local')} contra ${safe(away.team?.displayName || away.team?.name || 'equipo visitante')}">
+  return `<article class="match-row ${state.followedMatchIds.has(String(event.id)) ? 'is-followed' : ''} ${phase === 'live' ? 'is-live' : ''} ${String(state.selectedMatchId) === String(event.id) ? 'is-selected' : ''}" data-state="${phase}" data-match-id="${safe(event.id || '')}" role="button" tabindex="0" aria-expanded="${String(state.selectedMatchId) === String(event.id)}" aria-label="Ver detalle y cambios de ${safe(home.team?.displayName || home.team?.name || 'equipo local')} contra ${safe(away.team?.displayName || away.team?.name || 'equipo visitante')}">
     <div class="match-time ${phase}">${timeLabel}</div>
     ${crest(home, 'home')}
     <div class="score">${scoreMarkup}</div>
