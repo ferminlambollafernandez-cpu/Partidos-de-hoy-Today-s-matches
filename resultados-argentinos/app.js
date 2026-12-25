@@ -2654,10 +2654,18 @@ function renderArgentina2027Format(year, hasTables) {
   element.innerHTML = '<div><strong>' + title + '</strong><span>' + safe(ARGENTINA_2027_FORMAT.description) + '</span></div>'
     + '<p>' + safe(ARGENTINA_2027_FORMAT.details + note) + (hasTables && year >= ARGENTINA_2027_FORMAT.year ? '' : ' La tabla oficial aparecerá cuando ESPN publique la temporada.') + '</p>';
 }
-function summaryUrlIsRelevant(url, context = '') {
-  return /^https?:\/\//i.test(String(url || '')) && /(summary|resumen|recap|report|article|video|highlight|watch|story|news|matchreport)/i.test(String(context || ''));
+function summaryUrlIsRelevant(url, context = '', matchTerms = []) {
+  const path = String(context || '');
+  const marker = /(summary|resumen|recap|report|video|highlight|watch|story|matchreport|postgame)/i.test(path);
+  const relatedTeam = matchTerms.some(term => term && normalizeSearch(path).includes(term));
+  return /^https?:\/\//i.test(String(url || '')) && (marker || relatedTeam);
 }
 function matchSummaryData(event) {
+  const participants = getParticipants(event);
+  const matchTerms = [
+    participants.home.team?.displayName, participants.home.team?.shortDisplayName, participants.home.team?.name,
+    participants.away.team?.displayName, participants.away.team?.shortDisplayName, participants.away.team?.name
+  ].map(normalizeSearch).filter(term => term.length > 3);
   const texts = [];
   const links = [];
   const linkSet = new Set();
@@ -2686,10 +2694,16 @@ function matchSummaryData(event) {
     const path = (context + ' ' + rel + ' ' + title).trim();
     const candidates = [value.href, value.url, value.link, value.web?.href, value.links?.web?.href];
     candidates.forEach(url => {
-      if (summaryUrlIsRelevant(url, path)) addLink(url, title);
+      if (summaryUrlIsRelevant(url, path, matchTerms)) addLink(url, title);
     });
     const text = value.description || value.summary || value.story || value.excerpt;
-    if (text) addText(title, text, path);
+    if (text) {
+      const combined = normalizeSearch(title + ' ' + text);
+      const relatedTeam = matchTerms.some(term => combined.includes(term));
+      const recapMarker = /(summary|resumen|recap|report|matchreport|highlights|match\\s*story|postgame)/i.test(path + ' ' + title);
+      const genericNews = /news|articles?/i.test(path);
+      if ((relatedTeam && !genericNews) || recapMarker || (relatedTeam && genericNews && recapMarker)) addText(title, text, path + ' ' + (recapMarker ? 'recap' : ''));
+    }
     for (const [key, child] of Object.entries(value)) {
       visit(child, (context + ' ' + key).trim(), depth + 1);
     }
