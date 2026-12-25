@@ -1848,7 +1848,7 @@ function renderMatchDetails(event) {
   const awayLink = teamProfileButton(away, 'away', awayName);
   return '<aside class="match-details" aria-label="Detalle del partido">'
     + '<div class="detail-heading"><div><span>DETALLE DEL PARTIDO · ' + statusLabel + '</span><h3>' + homeLink + ' <b>vs</b> ' + awayLink + '</h3></div><button type="button" class="detail-close" data-close-match-details aria-label="Cerrar detalle">×</button></div>'
-    + renderFollowControls(event) + renderAdvancedStats(event)
+    + renderFollowControls(event) + renderAdvancedStats(event) + renderMatchSummary(event)
     + (phase === 'finished' ? '' : renderPrediction(event))
     + renderHeadToHead(event)
     + renderPlayerRatings(event)
@@ -2598,6 +2598,113 @@ function renderCupRounds(data, league) {
     + '<div class="cup-rounds-grid">' + unique.map((entry, index) => '<article class="cup-round-card"><span>FASE ' + safe(entry.value || String(index + 1)) + '</span><strong>' + safe(cupRoundLabel(entry.label)) + '</strong><small>' + safe(cupRoundDates(entry)) + '</small></article>').join('') + '</div>'
     + '<p>Elegí una fecha con el calendario para ver los partidos, horarios y marcadores de cada ronda.</p></div>';
 }
+
+const ARGENTINA_2027_FORMAT = {
+  year: 2027,
+  title: 'FORMATO 2027',
+  description: '30 equipos · todos contra todos · 30 fechas · una fecha extra de clásicos o emparejamientos.',
+  details: 'Apertura y Clausura: 15 fechas de fase regular y playoffs para los 16 mejores. Semifinales y finales en cancha neutral. La tabla anual suma las 30 fechas y define al campeón de Liga.'
+};
+function standingsYearFromData(data) {
+  const values = [
+    data?.season?.year, data?.season?.displayName, data?.season?.name,
+    data?.leagues?.[0]?.season?.year, data?.leagues?.[0]?.season?.displayName
+  ];
+  for (const value of values) {
+    const match = String(value || '').match(/(?:19|20)\d{2}/);
+    if (match) return Number(match[0]);
+  }
+  return Number(dateParts(state.date || todayKey()).year);
+}
+function normalizeArgentina2027Tables(tables) {
+  if (tables.length <= 1) return tables;
+  const names = tables.map(table => String(table.name || '').toLocaleLowerCase('es-AR'));
+  if (names.every(name => /zona|group|grupo/.test(name))) {
+    const seen = new Set();
+    const entries = tables.flatMap(table => table.entries || []).filter(entry => {
+      const key = String(entry.team?.id || entry.team?.name || '');
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return [{ name: 'Tabla única · fase regular', entries }];
+  }
+  return tables.map((table, index) => ({
+    ...table,
+    name: /apertura/i.test(table.name || '') ? 'Apertura · fase regular'
+      : /clausura/i.test(table.name || '') ? 'Clausura · fase regular'
+      : table.name || ('Fase ' + (index + 1))
+  }));
+}
+function renderArgentina2027Format(year, hasTables) {
+  const element = document.querySelector('#argentina2027Format');
+  if (!element) return;
+  const active = state.activeStandings === 'arg.1' && year >= ARGENTINA_2027_FORMAT.year;
+  element.hidden = !active;
+  if (!active) {
+    element.innerHTML = '';
+    return;
+  }
+  element.innerHTML = '<div><strong>' + ARGENTINA_2027_FORMAT.title + '</strong><span>' + safe(ARGENTINA_2027_FORMAT.description) + '</span></div>'
+    + '<p>' + safe(ARGENTINA_2027_FORMAT.details) + (hasTables ? '' : ' La tabla oficial aparecerá cuando ESPN publique la temporada.') + '</p>';
+}
+function summaryUrlIsRelevant(url, context = '') {
+  return /^https?:\\/\\//i.test(String(url || '')) && /(summary|resumen|recap|report|article|video|highlight|watch|story|news|matchreport)/i.test(String(context || ''));
+}
+function matchSummaryData(event) {
+  const texts = [];
+  const links = [];
+  const linkSet = new Set();
+  const textSet = new Set();
+  const addLink = (url, title = '') => {
+    const href = String(url || '').trim();
+    if (!/^https?:\\/\\//i.test(href) || linkSet.has(href)) return;
+    linkSet.add(href);
+    links.push({ url: href, title: String(title || '').trim() || 'Ver resumen en internet' });
+  };
+  const addText = (title, value, context) => {
+    const text = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+    if (text.length < 45 || textSet.has(text) || !/(summary|resumen|recap|report|article|story|news|matchreport|postgame)/i.test(String(context || ''))) return;
+    textSet.add(text);
+    texts.push({ title: String(title || '').trim(), text });
+  };
+  const visit = (value, context = '', depth = 0) => {
+    if (!value || depth > 9) return;
+    if (Array.isArray(value)) {
+      value.forEach(item => visit(item, context, depth + 1));
+      return;
+    }
+    if (typeof value !== 'object') return;
+    const rel = Array.isArray(value.rel) ? value.rel.join(' ') : String(value.rel || '');
+    const title = value.headline || value.title || value.name || value.text || value.type?.name || '';
+    const path = (context + ' ' + rel + ' ' + title).trim();
+    const candidates = [value.href, value.url, value.link, value.web?.href, value.links?.web?.href];
+    candidates.forEach(url => {
+      if (summaryUrlIsRelevant(url, path)) addLink(url, title);
+    });
+    const text = value.description || value.summary || value.story || value.excerpt;
+    if (text) addText(title, text, path);
+    for (const [key, child] of Object.entries(value)) {
+      visit(child, (context + ' ' + key).trim(), depth + 1);
+    }
+  };
+  visit(event);
+  visit(state.matchDetails);
+  texts.sort((a, b) => b.text.length - a.text.length);
+  return { text: texts[0]?.text || '', title: texts[0]?.title || 'Resumen del partido', links: links.slice(0, 3) };
+}
+function renderMatchSummary(event) {
+  const summary = matchSummaryData(event);
+  if (!summary.text && !summary.links.length) return '';
+  const text = summary.text ? '<p class="match-summary-copy">' + safe(summary.text) + '</p>' : '';
+  const links = summary.links.length
+    ? '<div class="match-summary-links">' + summary.links.map(link => '<a href="' + safe(link.url) + '" target="_blank" rel="noopener noreferrer">' + safe(link.title) + ' ↗</a>').join('') + '</div>'
+    : '';
+  return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>EN INTERNET</span></div>'
+    + (summary.title && summary.title !== 'Resumen del partido' ? '<strong class="match-summary-title">' + safe(summary.title) + '</strong>' : '')
+    + text + links + '</section>';
+}
+
 function renderStandings() {
   const competitions = document.querySelector('#standingsCompetitions');
   const tabs = document.querySelector('#standingsTabs');
@@ -2607,6 +2714,9 @@ function renderStandings() {
   const scoreFeed = state.feeds.find(feed => feed.league.id === league.id);
   const data = active.data || scoreFeed?.data || null;
   const tableData = active.tables || [];
+  const standingsYear = standingsYearFromData(data);
+  const isArgentina2027 = state.activeStandings === 'arg.1' && standingsYear >= ARGENTINA_2027_FORMAT.year;
+  const displayTables = isArgentina2027 ? normalizeArgentina2027Tables(tableData) : tableData;
   const tableHead = document.querySelector('#tablas thead');
   const title = document.querySelector('#tablas .table-title-row h2');
   const allTableLink = document.querySelector('#tablas .all-table-link');
@@ -2617,8 +2727,9 @@ function renderStandings() {
     renderStandings();
   }));
   const seasonName = data?.leagues?.[0]?.season?.displayName || data?.season?.displayName || data?.season?.type?.name || 'POSICIONES';
-  document.querySelector('#tableCompetition').textContent = league.isCup ? league.name + ' · ' + seasonName : league.name + ' · ' + seasonName;
-  title.innerHTML = league.isCup ? 'EL CAMINO <span>A LA FINAL</span>' : 'LA TABLA <span>DE POSICIONES</span>';
+  renderArgentina2027Format(standingsYear, displayTables.length > 0);
+  document.querySelector('#tableCompetition').textContent = isArgentina2027 ? league.name + ' · 2027 · TODOS CONTRA TODOS' : (league.isCup ? league.name + ' · ' + seasonName : league.name + ' · ' + seasonName);
+  title.innerHTML = isArgentina2027 ? 'LIGA 2027 <span>FASE REGULAR</span>' : (league.isCup ? 'EL CAMINO <span>A LA FINAL</span>' : 'LA TABLA <span>DE POSICIONES</span>');
   allTableLink.innerHTML = league.isCup ? 'RONDA POR RONDA <span>↗</span>' : 'TABLA COMPLETA <span>↗</span>';
   if (league.isCup) {
     tabs.innerHTML = '';
@@ -2634,17 +2745,17 @@ function renderStandings() {
     document.querySelector('#teamCount').textContent = '—';
     return;
   }
-  state.activeTable = Math.min(state.activeTable, tableData.length - 1);
-  tabs.innerHTML = tableData.map((table, index) => {
-    const titleText = table.name.replace(/(?:group|grupo)\s*a/i, 'Zona A').replace(/(?:group|grupo)\s*b/i, 'Zona B');
+  state.activeTable = Math.min(state.activeTable, displayTables.length - 1);
+  tabs.innerHTML = displayTables.map((table, index) => {
+    const titleText = isArgentina2027 ? table.name : table.name.replace(/(?:group|grupo)\s*a/i, 'Zona A').replace(/(?:group|grupo)\s*b/i, 'Zona B');
     return '<button class="table-tab ' + (index === state.activeTable ? 'active' : '') + '" data-standings-index="' + index + '" role="tab" aria-selected="' + (index === state.activeTable) + '">' + safe(titleText.toLocaleUpperCase('es-AR')) + '</button>';
   }).join('');
-  const selectedTable = tableData[state.activeTable];
+  const selectedTable = displayTables[state.activeTable];
   const isAnnual = /(?:tabla\s*anual|annual)/i.test(selectedTable.name || '');
-  const isArgentinaZones = state.activeStandings === 'arg.1' && !isAnnual && tableData.length > 1;
+  const isArgentinaZones = !isArgentina2027 && state.activeStandings === 'arg.1' && !isAnnual && displayTables.length > 1;
   const entries = isArgentinaZones ? [...selectedTable.entries].sort(compareStandingsEntries) : selectedTable.entries;
   body.innerHTML = entries.map((entry, index) => rowFromEntry(entry, index, isArgentinaZones)).join('');
-  const clubCount = new Set(tableData.flatMap(table => table.entries.map(entry => String(entry.team?.id || entry.team?.name || '')))).size;
+  const clubCount = new Set(displayTables.flatMap(table => table.entries.map(entry => String(entry.team?.id || entry.team?.name || '')))).size;
   document.querySelector('#teamCount').textContent = clubCount || '—';
   tabs.querySelectorAll('[data-standings-index]').forEach(button => button.addEventListener('click', () => {
     state.activeTable = Number(button.dataset.standingsIndex);
@@ -2653,7 +2764,7 @@ function renderStandings() {
 }
 async function loadStandings() {
   document.querySelector('#tableStatus').textContent = 'Cargando tablas de ESPN…';
-  const year = dateParts(todayKey()).year;
+  const year = dateParts(state.date || todayKey()).year;
   const feeds = await Promise.all(LEAGUES.map(async league => {
     if (league.isCup) {
       const scoreFeed = state.feeds.find(feed => feed.league.id === league.id);
