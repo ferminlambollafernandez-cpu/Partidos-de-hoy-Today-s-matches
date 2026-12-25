@@ -2730,6 +2730,36 @@ datePicker.value = state.date;
 datePicker.addEventListener('change', () => {
   if (datePicker.value) selectDate(datePicker.value);
 });
+const globalSearchInput = document.querySelector('#globalSearch');
+const clearSearchButton = document.querySelector('#clearSearch');
+const searchPlaceholders = {
+  matches: 'Buscá por equipos, torneo o fecha...',
+  teams: 'Buscá un equipo...',
+  players: 'Buscá un jugador...'
+};
+document.querySelectorAll('[data-search-type]').forEach(button => button.addEventListener('click', () => {
+  state.searchType = button.dataset.searchType || 'matches';
+  document.querySelectorAll('[data-search-type]').forEach(item => {
+    const active = item === button;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  if (globalSearchInput) globalSearchInput.placeholder = searchPlaceholders[state.searchType] || searchPlaceholders.matches;
+  renderSearch();
+}));
+globalSearchInput?.addEventListener('input', () => {
+  state.searchQuery = globalSearchInput.value;
+  renderSearch();
+});
+clearSearchButton?.addEventListener('click', () => {
+  if (globalSearchInput) {
+    globalSearchInput.value = '';
+    globalSearchInput.focus();
+  }
+  state.searchQuery = '';
+  renderSearch();
+});
+renderSearch();
 loadAll();
 window.setInterval(() => {
   if (state.date === todayKey()) loadScores();
