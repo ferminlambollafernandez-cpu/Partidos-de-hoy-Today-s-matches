@@ -10,6 +10,8 @@ const LEAGUES = [
   { id: 'eng.league_cup', path: 'soccer/eng.league_cup', name: 'EFL CUP', icon: '🏆', isCup: true },
   { id: 'esp.1', path: 'soccer/esp.1', name: 'LA LIGA', icon: '🇪🇸' },
   { id: 'esp.copa_del_rey', path: 'soccer/esp.copa_del_rey', name: 'COPA DEL REY', icon: '🏆', isCup: true },
+  { id: 'ita.1', path: 'soccer/ita.1', name: 'SERIE A', icon: '🇮🇹' },
+  { id: 'ita.coppa_italia', path: 'soccer/ita.coppa_italia', name: 'COPPA ITALIA', icon: '🏆', isCup: true },
   { id: 'usa.1', path: 'soccer/usa.1', name: 'MLS', icon: '🇺🇸' },
   { id: 'bra.1', path: 'soccer/bra.1', name: 'BRASILEIRÃO', icon: '🇧🇷' },
   { id: 'bra.copa_do_brazil', path: 'soccer/bra.copa_do_brazil', name: 'COPA DO BRASIL', icon: '🏆', isCup: true },
