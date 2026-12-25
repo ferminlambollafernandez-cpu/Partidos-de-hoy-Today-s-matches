@@ -2639,14 +2639,16 @@ function normalizeArgentina2027Tables(tables) {
 function renderArgentina2027Format(year, hasTables) {
   const element = document.querySelector('#argentina2027Format');
   if (!element) return;
-  const active = state.activeStandings === 'arg.1' && year >= ARGENTINA_2027_FORMAT.year;
-  element.hidden = !active;
-  if (!active) {
+  const isArgentina = state.activeStandings === 'arg.1';
+  element.hidden = !isArgentina;
+  if (!isArgentina) {
     element.innerHTML = '';
     return;
   }
-  element.innerHTML = '<div><strong>' + ARGENTINA_2027_FORMAT.title + '</strong><span>' + safe(ARGENTINA_2027_FORMAT.description) + '</span></div>'
-    + '<p>' + safe(ARGENTINA_2027_FORMAT.details) + (hasTables ? '' : ' La tabla oficial aparecerá cuando ESPN publique la temporada.') + '</p>';
+  const title = year >= ARGENTINA_2027_FORMAT.year ? ARGENTINA_2027_FORMAT.title : 'PRÓXIMO FORMATO 2027';
+  const note = year >= ARGENTINA_2027_FORMAT.year ? '' : ' La tabla que estás viendo corresponde a la temporada anterior.';
+  element.innerHTML = '<div><strong>' + title + '</strong><span>' + safe(ARGENTINA_2027_FORMAT.description) + '</span></div>'
+    + '<p>' + safe(ARGENTINA_2027_FORMAT.details + note) + (hasTables && year >= ARGENTINA_2027_FORMAT.year ? '' : ' La tabla oficial aparecerá cuando ESPN publique la temporada.') + '</p>';
 }
 function summaryUrlIsRelevant(url, context = '') {
   return /^https?:\/\//i.test(String(url || '')) && /(summary|resumen|recap|report|article|video|highlight|watch|story|news|matchreport)/i.test(String(context || ''));
