@@ -2617,7 +2617,11 @@ function standingsYearFromData(data) {
   return Number(dateParts(state.date || todayKey()).year);
 }
 function normalizeArgentina2027Tables(tables) {
-  if (tables.length <= 1) return tables;
+  if (tables.length === 1) {
+    const only = tables[0];
+    return /zona|group|grupo/i.test(only.name || '') ? [{ ...only, name: 'Tabla única · fase regular' }] : tables;
+  }
+  if (!tables.length) return tables;
   const names = tables.map(table => String(table.name || '').toLocaleLowerCase('es-AR'));
   if (names.every(name => /zona|group|grupo/.test(name))) {
     const seen = new Set();
