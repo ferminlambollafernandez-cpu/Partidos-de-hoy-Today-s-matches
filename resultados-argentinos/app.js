@@ -2649,7 +2649,7 @@ function renderArgentina2027Format(year, hasTables) {
     + '<p>' + safe(ARGENTINA_2027_FORMAT.details) + (hasTables ? '' : ' La tabla oficial aparecerá cuando ESPN publique la temporada.') + '</p>';
 }
 function summaryUrlIsRelevant(url, context = '') {
-  return /^https?:\\/\\//i.test(String(url || '')) && /(summary|resumen|recap|report|article|video|highlight|watch|story|news|matchreport)/i.test(String(context || ''));
+  return /^https?:\/\//i.test(String(url || '')) && /(summary|resumen|recap|report|article|video|highlight|watch|story|news|matchreport)/i.test(String(context || ''));
 }
 function matchSummaryData(event) {
   const texts = [];
@@ -2658,12 +2658,12 @@ function matchSummaryData(event) {
   const textSet = new Set();
   const addLink = (url, title = '') => {
     const href = String(url || '').trim();
-    if (!/^https?:\\/\\//i.test(href) || linkSet.has(href)) return;
+    if (!/^https?:\/\//i.test(href) || linkSet.has(href)) return;
     linkSet.add(href);
     links.push({ url: href, title: String(title || '').trim() || 'Ver resumen en internet' });
   };
   const addText = (title, value, context) => {
-    const text = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+    const text = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     if (text.length < 45 || textSet.has(text) || !/(summary|resumen|recap|report|article|story|news|matchreport|postgame)/i.test(String(context || ''))) return;
     textSet.add(text);
     texts.push({ title: String(title || '').trim(), text });
