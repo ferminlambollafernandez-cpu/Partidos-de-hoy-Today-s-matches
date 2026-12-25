@@ -560,7 +560,7 @@ function renderFollowControls(event) {
     + '<button type="button" class="alerts-button ' + (state.alertsEnabled ? 'active' : '') + '" data-enable-alerts>' + (state.alertsEnabled ? 'AVISOS ACTIVOS' : 'ACTIVAR AVISOS') + '</button>' + renderWeatherCard(event) + '</div>'
     + '<p class="alert-limit-note">Avisos disponibles mientras la página esté abierta.</p>';
 }
-const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {} };
+const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {}, searchType: 'matches', searchQuery: '' };
 
 function dateParts(key) {
   const [year, month, day] = key.split('-').map(Number);
@@ -1875,6 +1875,239 @@ function renderMatch(event) {
     ${renderGoals(event, home, away, scoreTotal)}
   </article>`;
 }
+
+function normalizeSearch(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-AR').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function searchDisplayDate(event) {
+  const value = event?.date || getCompetition(event).date;
+  if (!value) return 'Fecha y hora a confirmar';
+  try {
+    const date = new Date(value);
+    const dateLabel = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, day: '2-digit', month: 'short' }).format(date).replace(/\./g, '');
+    const timeLabel = localTime(value);
+    return dateLabel + ' · ' + timeLabel;
+  } catch { return 'Fecha y hora a confirmar'; }
+}
+function searchLeagueName(event, leagueId) {
+  const league = LEAGUES.find(item => item.id === (leagueId || event?._leagueId));
+  const competition = getCompetition(event || {});
+  return league?.name || competition.league?.name || competition.name || event?.league?.name || 'PARTIDO';
+}
+function searchTeamName(competitor) {
+  const team = competitor?.team || competitor || {};
+  return team.shortDisplayName || team.displayName || team.name || team.abbreviation || 'Equipo';
+}
+function searchMatchRecords() {
+  const records = [];
+  const seen = new Set();
+  const add = event => {
+    if (!event?.id) return;
+    const id = String(event.id);
+    if (seen.has(id)) return;
+    seen.add(id);
+    const participants = getParticipants(event);
+    const homeName = searchTeamName(participants.home);
+    const awayName = searchTeamName(participants.away);
+    records.push({
+      type: 'match',
+      id,
+      event,
+      homeName,
+      awayName,
+      leagueName: searchLeagueName(event),
+      dateLabel: searchDisplayDate(event),
+      phase: matchState(event)
+    });
+  };
+  state.matches.forEach(add);
+  Object.values(state.headToHeadEvents || {}).forEach(add);
+  return records;
+}
+function searchTeamRecords() {
+  const map = new Map();
+  const add = (team, event = null, leagueId = '') => {
+    if (!team) return;
+    const item = team.team || team;
+    const name = item.displayName || item.shortDisplayName || item.name || item.abbreviation;
+    if (!name) return;
+    const id = String(item.id || team.id || '');
+    const key = id || normalizeSearch(name);
+    const existing = map.get(key);
+    if (existing) {
+      if (!existing.event && event) existing.event = event;
+      return;
+    }
+    map.set(key, { type: 'team', id: key, team: item, name, abbreviation: item.abbreviation || '', event, leagueId: leagueId || event?._leagueId || '' });
+  };
+  state.matches.forEach(event => {
+    const participants = getParticipants(event);
+    add(participants.home, event, event._leagueId);
+    add(participants.away, event, event._leagueId);
+  });
+  Object.values(state.tableData || {}).forEach(feed => {
+    (feed.tables || []).forEach(table => (table.entries || []).forEach(entry => add(entry.team, null, feed.league?.id || '')));
+  });
+  if (state.teamProfile?.team) add(state.teamProfile.team, selectedEventRecord(), state.teamProfile.leagueId);
+  return [...map.values()];
+}
+function searchPlayerRecords() {
+  const map = new Map();
+  const add = (player, teamName, event, leagueId, teamLogo = '') => {
+    if (!player) return;
+    const name = player.name || player.displayName || player.fullName || player.shortName;
+    if (!name) return;
+    const id = String(player.id || normalizeSearch(name));
+    const key = id + '|' + normalizeSearch(teamName);
+    if (map.has(key)) return;
+    map.set(key, {
+      type: 'player',
+      id,
+      player,
+      name,
+      teamName: teamName || 'Equipo',
+      teamLogo,
+      leagueId: leagueId || event?._leagueId || '',
+      event
+    });
+  };
+  const event = selectedEventRecord();
+  if (event && state.matchDetails) {
+    const participants = getParticipants(event);
+    const ratings = matchPlayerRatings(state.matchDetails, event);
+    ratings.home.forEach(player => add(player, searchTeamName(participants.home), event, event._leagueId, participants.home.team?.logo || ''));
+    ratings.away.forEach(player => add(player, searchTeamName(participants.away), event, event._leagueId, participants.away.team?.logo || ''));
+    const lineups = extractMatchLineups(state.matchDetails, event);
+    lineups.home.forEach(player => add(player, searchTeamName(participants.home), event, event._leagueId, participants.home.team?.logo || ''));
+    lineups.away.forEach(player => add(player, searchTeamName(participants.away), event, event._leagueId, participants.away.team?.logo || ''));
+  }
+  if (state.teamProfile?.roster) {
+    const profileEvent = selectedEventRecord();
+    const team = state.teamProfile.team || {};
+    const teamName = searchTeamName(team);
+    collectRosterPlayers(state.teamProfile.roster).forEach(player => add(player, teamName, profileEvent, state.teamProfile.leagueId, team.logo || team.logos?.[0]?.href || ''));
+  }
+  if (state.playerProfile?.player) {
+    const profileEvent = selectedEventRecord();
+    add(state.playerProfile.player, state.playerProfile.teamName, profileEvent, state.playerProfile.leagueId, state.playerProfile.teamLogo);
+  }
+  return [...map.values()];
+}
+function searchRecordText(record) {
+  if (record.type === 'match') return [record.homeName, record.awayName, record.leagueName, record.dateLabel, record.phase].join(' ');
+  if (record.type === 'team') return [record.name, record.abbreviation, searchLeagueName(record.event || {}, record.leagueId)].join(' ');
+  return [record.name, record.teamName, record.player?.position, record.player?.citizenship, record.player?.nationality].join(' ');
+}
+function searchRecords() {
+  const type = state.searchType || 'matches';
+  const query = normalizeSearch(state.searchQuery);
+  const all = type === 'matches' ? searchMatchRecords() : type === 'teams' ? searchTeamRecords() : searchPlayerRecords();
+  if (!query) return [];
+  const terms = query.split(' ').filter(Boolean);
+  return all.filter(record => {
+    const haystack = normalizeSearch(searchRecordText(record));
+    return terms.every(term => haystack.includes(term));
+  }).slice(0, 24);
+}
+function searchPhaseLabel(phase) {
+  return phase === 'live' ? 'EN VIVO' : phase === 'finished' ? 'FINAL' : 'PRÓXIMO';
+}
+function renderSearch() {
+  const results = document.querySelector('#searchResults');
+  const input = document.querySelector('#globalSearch');
+  if (!results || !input) return;
+  const query = normalizeSearch(state.searchQuery);
+  if (!query) {
+    results.innerHTML = '<div class="search-empty">Escribí para buscar partidos, equipos o jugadores.</div>';
+    return;
+  }
+  const records = searchRecords();
+  if (!records.length) {
+    const hint = state.searchType === 'players' ? 'Abrí un partido o la ficha de un equipo para cargar sus jugadores.' : 'Probá con otro nombre o palabra clave.';
+    results.innerHTML = '<div class="search-empty">No encontramos resultados. <span>' + hint + '</span></div>';
+    return;
+  }
+  results.innerHTML = records.map((record, index) => {
+    if (record.type === 'match') {
+      return '<button type="button" class="search-result" data-search-kind="match" data-search-index="' + index + '"><span class="search-result-kind">PARTIDO · ' + safe(record.leagueName) + '</span><span class="search-result-main"><strong>' + safe(record.homeName) + ' <i>vs</i> ' + safe(record.awayName) + '</strong><b>' + safe(searchPhaseLabel(record.phase)) + '</b></span><span class="search-result-meta">' + safe(record.dateLabel) + '</span></button>';
+    }
+    if (record.type === 'team') {
+      return '<button type="button" class="search-result" data-search-kind="team" data-search-index="' + index + '"><span class="search-result-kind">EQUIPO</span><span class="search-result-main"><strong>' + safe(record.name) + '</strong><b>' + safe(record.abbreviation || 'CLUB') + '</b></span><span class="search-result-meta">' + safe(searchLeagueName(record.event || {}, record.leagueId)) + '</span></button>';
+    }
+    const position = record.player?.position ? ' · ' + record.player.position : '';
+    return '<button type="button" class="search-result" data-search-kind="player" data-search-index="' + index + '"><span class="search-result-kind">JUGADOR</span><span class="search-result-main"><strong>' + safe(record.name) + '</strong><b>' + safe(record.teamName) + '</b></span><span class="search-result-meta">' + safe('' + (record.player?.position || 'Posición a confirmar') + position.replace(' · ' + record.player?.position, '')) + '</span></button>';
+  }).join('');
+  results.querySelectorAll('[data-search-index]').forEach(button => button.addEventListener('click', () => {
+    const index = Number(button.dataset.searchIndex);
+    const record = records[index];
+    if (!record) return;
+    if (record.type === 'match') {
+      openSearchMatch(record.event);
+    } else if (record.type === 'team') {
+      openSearchTeam(record);
+    } else {
+      openSearchPlayer(record);
+    }
+  }));
+}
+function resetSearchDetailState() {
+  state.matchDetails = null;
+  state.matchDetailsLoading = true;
+  state.matchDetailsError = false;
+  state.teamProfile = null;
+  state.teamProfileLoading = false;
+  state.teamProfileRequest += 1;
+  state.playerProfile = null;
+  state.playerProfileLoading = false;
+  state.playerProfileRequest += 1;
+  state.matchDetailRequest += 1;
+}
+function openSearchMatch(event) {
+  if (!event) return;
+  state.selectedMatchId = String(event.id);
+  resetSearchDetailState();
+  renderMatches();
+  loadMatchDetails(event, true);
+  document.querySelector('#resultados')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function openSearchTeam(record) {
+  if (record.event) {
+    state.selectedMatchId = String(record.event.id);
+    resetSearchDetailState();
+    state.teamProfile = null;
+    state.teamProfileLoading = false;
+    renderMatches();
+    openTeamProfile(record.event, record.team);
+    document.querySelector('#resultados')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  state.activeStandings = record.leagueId || state.activeStandings;
+  state.activeTable = 0;
+  renderStandings();
+  document.querySelector('#tablas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function openSearchPlayer(record) {
+  if (!record.event) return;
+  state.selectedMatchId = String(record.event.id);
+  resetSearchDetailState();
+  const player = record.player || {};
+  const fakeButton = { dataset: {
+    playerId: String(player.id || ''),
+    playerName: player.name || player.displayName || player.fullName || '',
+    playerPosition: player.position || player.positionCode || '',
+    playerHeadshot: player.headshot || player.photo || '',
+    playerHeight: player.displayHeight || player.height || '',
+    playerAge: player.age || '',
+    playerBirth: player.dateOfBirth || player.birthDate || '',
+    playerNationality: player.citizenship || player.nationality || '',
+    playerTeamName: record.teamName || '',
+    playerTeamLogo: record.teamLogo || '',
+    playerLeague: record.leagueId || record.event._leagueId || 'arg.1'
+  }};
+  openPlayerProfile(record.event, fakeButton);
+  document.querySelector('#resultados')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderMatches() {
   const list = document.querySelector('#matchList');
   const filtered = state.filter === 'all' ? state.matches : state.matches.filter(event => matchState(event) === state.filter);
@@ -2052,6 +2285,7 @@ function renderMatches() {
     state.activeTable = 0;
     renderStandings();
   }));
+  renderSearch();
 }
 function openTeamProfile(event, competitor) {
   state.playerProfile = null;
