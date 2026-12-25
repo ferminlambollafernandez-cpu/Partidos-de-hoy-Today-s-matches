@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=neutral-20261130">
+  <link rel="stylesheet" href="style.css?v=search-20261130">
 </head>
 <body>
   <header class="topbar">
@@ -18,6 +18,7 @@
     </a>
     <nav class="main-nav" aria-label="Navegación principal">
       <a class="nav-link active" href="#resultados">PARTIDOS</a>
+      <a class="nav-link" href="#buscador">BUSCAR</a>
       <a class="nav-link" href="#tablas">TABLAS</a>
       <a class="nav-link" href="#ligas">COMPETENCIAS</a>
     </nav>
@@ -49,6 +50,26 @@
         <button class="today-button" id="todayButton">HOY <span>↗</span></button>
         <div class="date-divider"></div>
         <div class="date-summary"><span class="live-dot"></span><strong id="dayMatches">—</strong> PARTIDOS <span class="summary-sep">·</span> <strong id="dayGoals">—</strong> GOLES</div>
+      </section>
+
+      <section id="buscador" class="search-section" aria-label="Buscador de fútbol">
+        <div class="search-heading">
+          <div><span class="section-kicker">BUSCADOR</span><h2>ENCONTRÁ <span>FÚTBOL</span></h2></div>
+          <span class="search-caption">Jugadores, equipos y partidos</span>
+        </div>
+        <div class="search-tabs" role="tablist" aria-label="Tipo de búsqueda">
+          <button type="button" class="search-tab active" data-search-type="matches" role="tab" aria-selected="true">PARTIDOS</button>
+          <button type="button" class="search-tab" data-search-type="teams" role="tab" aria-selected="false">EQUIPOS</button>
+          <button type="button" class="search-tab" data-search-type="players" role="tab" aria-selected="false">JUGADORES</button>
+        </div>
+        <div class="search-input-wrap">
+          <span aria-hidden="true">⌕</span>
+          <input id="globalSearch" type="search" autocomplete="off" placeholder="Buscá un partido..." aria-label="Buscar">
+          <button id="clearSearch" type="button" aria-label="Limpiar búsqueda">×</button>
+        </div>
+        <div id="searchResults" class="search-results" aria-live="polite">
+          <div class="search-empty">Escribí para buscar partidos, equipos o jugadores.</div>
+        </div>
       </section>
 
       <a class="github-ad" href="https://github.com/ferminlambollafernandez-cpu" target="_blank" rel="noopener noreferrer" aria-label="Visitar GitHub de ferminlambollafernandez-cpu">
@@ -89,6 +110,6 @@
       <footer><span class="footer-brand">FA<span>·</span></span><span>EL FÚTBOL ARGENTINO, COMO NOS GUSTA.</span><span class="footer-right">DATOS: <a href="https://www.espn.com/soccer/" target="_blank" rel="noopener">ESPN</a> <i></i></span></footer>
     </div>
   </main>
-  <script src="app.js?v=neutral-general-20261130"></script>
+  <script src="app.js?v=search-20261130"></script>
 </body>
 </html>
