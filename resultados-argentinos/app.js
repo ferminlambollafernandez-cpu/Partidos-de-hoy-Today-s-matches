@@ -2700,7 +2700,7 @@ function matchSummaryData(event) {
     if (text) {
       const combined = normalizeSearch(title + ' ' + text);
       const relatedTeam = matchTerms.some(term => combined.includes(term));
-      const recapMarker = /(summary|resumen|recap|report|matchreport|highlights|match\\s*story|postgame)/i.test(path + ' ' + title);
+      const recapMarker = /(summary|resumen|recap|report|matchreport|highlights|match\s*story|postgame)/i.test(path + ' ' + title);
       const genericNews = /news|articles?/i.test(path);
       if ((relatedTeam && !genericNews) || recapMarker || (relatedTeam && genericNews && recapMarker)) addText(title, text, path + ' ' + (recapMarker ? 'recap' : ''));
     }
