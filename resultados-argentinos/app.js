@@ -2134,7 +2134,11 @@ function closeSummaryModal() {
   const root = document.querySelector('#summaryModalRoot');
   if (root) root.innerHTML = '';
 }
-function openSummaryModal(url, copy = '') {
+function youtubeSummaryUrl(query) {
+  const value = String(query || '').trim();
+  return value ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(value) : '';
+}
+function openSummaryModal(url, copy = '', query = '') {
   const raw = String(url || '').trim();
   if (!/^https?:\/\//i.test(raw)) return;
   state.summaryModalUrl = raw;
@@ -2142,16 +2146,18 @@ function openSummaryModal(url, copy = '') {
   if (!root) return;
   const embed = summaryEmbedUrl(raw);
   const blockedByEspn = !embed && /espn\.com/i.test(raw);
+  const youtubeUrl = blockedByEspn ? youtubeSummaryUrl(query) : '';
+  const externalUrl = youtubeUrl || raw;
   if (blockedByEspn) {
-    try { window.open(raw, '_blank', 'noopener,noreferrer'); } catch { /* El navegador puede bloquear pestañas automáticas. */ }
+    try { window.open(externalUrl, '_blank', 'noopener,noreferrer'); } catch { /* El navegador puede bloquear pestañas automáticas. */ }
   }
-  const fallback = '<div class="summary-embed-fallback"><strong>' + (blockedByEspn ? 'El video se abrió en una pestaña nueva' : 'Resumen disponible') + '</strong><p>' + safe(copy || (blockedByEspn ? 'ESPN no permite reproducir este video dentro de otra web.' : 'La fuente no permite incrustar este video en la página.')) + '</p></div>';
+  const fallback = '<div class="summary-embed-fallback"><strong>' + (blockedByEspn ? 'Buscando el resumen en YouTube' : 'Resumen disponible') + '</strong><p>' + safe(copy || (blockedByEspn ? 'ESPN bloquea la reproducción integrada. Se abrió YouTube con la búsqueda de este partido.' : 'La fuente no permite incrustar este video en la página.')) + '</p></div>';
   root.innerHTML = '<div class="summary-modal-backdrop" data-close-summary-modal>'
     + '<section class="summary-modal" role="dialog" aria-modal="true" aria-label="Resumen del partido">'
     + '<div class="summary-modal-heading"><div><span>VIDEO DEL PARTIDO</span><h3>RESUMEN</h3></div><button type="button" data-close-summary-modal aria-label="Cerrar resumen">×</button></div>'
     + '<div class="summary-embed-wrap' + (embed ? '' : ' is-fallback') + '">' + (embed ? '<iframe src="' + safe(embed) + '" title="Resumen del partido" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"></iframe>' : fallback) + '</div>'
     + '<p class="summary-modal-note">En este link abajo está el video del partido resumen.</p>'
-    + '<a class="summary-modal-external" href="' + safe(raw) + '" target="_blank" rel="noopener noreferrer">Abrir resumen completo ↗</a>'
+    + '<a class="summary-modal-external" href="' + safe(externalUrl) + '" target="_blank" rel="noopener noreferrer">' + (youtubeUrl ? 'Buscar resumen en YouTube ↗' : 'Abrir resumen completo ↗') + '</a>'
     + '</section></div>';
   root.querySelectorAll('[data-close-summary-modal]').forEach(element => element.addEventListener('click', event => {
     if (event.target === element || element.classList.contains('summary-modal-heading') === false && event.target.closest('.summary-modal-heading button')) closeSummaryModal();
@@ -2302,7 +2308,7 @@ function renderMatches() {
   list.querySelector('[data-enable-alerts]')?.addEventListener('click', enableMatchAlerts);
   list.querySelectorAll('[data-summary-url]').forEach(button => button.addEventListener('click', event => {
     event.stopPropagation();
-    openSummaryModal(button.dataset.summaryUrl, button.dataset.summaryCopy || '');
+    openSummaryModal(button.dataset.summaryUrl, button.dataset.summaryCopy || '', button.dataset.summaryQuery || '');
   }));
   list.querySelectorAll('[data-player-profile]').forEach(button => button.addEventListener('click', () => {
     const event = selectedEventRecord();
@@ -2771,7 +2777,12 @@ function renderMatchSummary(event) {
   if (!summary.links.length) return '';
   const link = summary.links[0];
   return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
-    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '">RESUMEN</button></div>'
+  const participants = getParticipants(event);
+  const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
+  const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
+  const youtubeQuery = homeName + ' ' + awayName + ' resumen goles partido';
+  return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
+    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button></div>'
     + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
     + '</section>';
 }
