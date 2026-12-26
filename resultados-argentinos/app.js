@@ -1836,13 +1836,6 @@ function renderMatchDetails(event) {
   if (!state.weather?.[String(event.id)] && !state.weatherLoading?.[String(event.id)]) loadMatchWeather(event);
   if (!state.headToHead?.[String(event.id)] && !state.headToHeadLoading?.[String(event.id)]) loadHeadToHead(event);
   if (phase !== 'finished' && !state.predictions?.[String(event.id)] && !state.predictionLoading?.[String(event.id)]) loadPrediction(event);
-  const substitutions = collectSubstitutions(state.matchDetails, event);
-  const loading = state.matchDetailsLoading && !state.matchDetails;
-  const substitutionsContent = substitutions.length
-    ? '<ol class="substitution-list">' + substitutions.map(item => '<li><b>' + safe(item.minute || 'CAMBIO') + '</b>' + (item.incoming && item.outgoing
-      ? '<span class="substitution-pair"><span class="substitution-player entering"><i aria-hidden="true">↑</i><strong>' + safe(item.incoming) + '</strong></span><span class="substitution-player leaving"><i aria-hidden="true">↓</i><strong>' + safe(item.outgoing) + '</strong></span></span>'
-      : '<span>' + safe(item.description) + '</span>') + '</li>').join('') + '</ol>'
-    : '<div class="detail-note">' + (loading ? 'Buscando novedades…' : phase === 'upcoming' ? 'Los cambios aparecerán cuando empiece el partido.' : state.matchDetailsError ? 'No se pudieron cargar los cambios.' : phase === 'live' ? 'Todavía no hay cambios registrados.' : 'La fuente no publicó cambios para este partido.') + '</div>';
   const statusLabel = phase === 'live' ? 'EN JUEGO' : phase === 'finished' ? 'FINAL' : 'PRÓXIMO';
   const homeLink = teamProfileButton(home, 'home', homeName);
   const awayLink = teamProfileButton(away, 'away', awayName);
@@ -1852,7 +1845,7 @@ function renderMatchDetails(event) {
     + (phase === 'finished' ? '' : renderPrediction(event))
     + renderHeadToHead(event)
     + renderPlayerRatings(event)
-    + '<section class="detail-section"><div class="detail-section-title"><h4>CAMBIOS</h4><span>' + substitutions.length + '</span></div>' + substitutionsContent + '</section>'
+
     + '</aside>';
 }
 
