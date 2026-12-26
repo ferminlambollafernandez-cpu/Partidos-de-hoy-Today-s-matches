@@ -2776,7 +2776,6 @@ function renderMatchSummary(event) {
   const summary = matchSummaryData(event);
   if (!summary.links.length) return '';
   const link = summary.links[0];
-  return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
   const participants = getParticipants(event);
   const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
   const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
