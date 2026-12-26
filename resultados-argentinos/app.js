@@ -1868,6 +1868,40 @@ function officialCardMetric(official, aliases) {
   walk(official);
   return result;
 }
+function matchBroadcast(event) {
+  const competition = getCompetition(event);
+  const sources = [
+    competition.broadcasts, competition.broadcast, competition.networks,
+    event.broadcasts, event.broadcast, event.networks,
+    competition.geoBroadcasts, event.geoBroadcasts
+  ];
+  const labels = [];
+  const add = value => {
+    const label = String(value ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (label && !labels.some(item => item.toLowerCase() === label.toLowerCase())) labels.push(label);
+  };
+  const visit = (value, depth = 0) => {
+    if (!value || depth > 4 || labels.length >= 3) return;
+    if (typeof value === 'string' || typeof value === 'number') {
+      add(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach(item => visit(item, depth + 1));
+      return;
+    }
+    if (typeof value !== 'object') return;
+    const preferredKeys = ['names', 'displayName', 'name', 'shortName', 'network', 'station', 'provider', 'title'];
+    for (const key of preferredKeys) {
+      const child = value[key];
+      if (Array.isArray(child)) child.forEach(item => visit(item, depth + 1));
+      else if (child && typeof child === 'object') visit(child, depth + 1);
+      else if (child !== undefined && child !== null) add(child);
+    }
+  };
+  sources.forEach(source => visit(source));
+  return labels.length ? labels.join(' · ') : 'Ninguno';
+}
 function matchInfoData(event) {
   const competition = getCompetition(event);
   const dateValue = event.date || competition.date || event.startDate;
@@ -1886,17 +1920,15 @@ function matchInfoData(event) {
   const address = venue.address || {};
   const venueName = venue.fullName || venue.displayName || venue.name || 'Sede a confirmar';
   const venuePlace = [address.city, address.state, address.country].filter(Boolean).join(', ') || venue.location || 'Ubicación a confirmar';
-  const official = matchOfficial(event);
-  const refereeName = official?.displayName || official?.fullName || official?.name || official?.athlete?.displayName || 'A confirmar';
-  const redCards = officialCardMetric(official, ['redCardsPerGame','redCardAverage','averageRedCards','redCardsAvg']);
-  const yellowCards = officialCardMetric(official, ['yellowCardsPerGame','yellowCardAverage','averageYellowCards','yellowCardsAvg']);
-  return { dateLabel, timeLabel, competition: round ? league + ', ' + round : league, refereeName, redCards, yellowCards, venueName, venuePlace };
+  const broadcast = matchBroadcast(event);
+  return { dateLabel, timeLabel, competition: round ? league + ', ' + round : league, broadcast, venueName, venuePlace };
 }
 function renderMatchInfo(event) {
   const info = matchInfoData(event);
   return '<section class="detail-section match-info-card"><div class="match-info-grid">'
     + '<div class="match-info-item match-info-date"><span class="match-info-icon">▣</span><div><small>FECHA Y HORA</small><strong>' + safe(info.dateLabel + ' · ' + info.timeLabel) + '</strong></div></div>'
     + '<div class="match-info-item"><span class="match-info-icon">◈</span><div><small>COMPETENCIA</small><strong>' + safe(info.competition) + '</strong></div></div>'
+    + '<div class="match-info-item"><span class="match-info-icon">▶</span><div><small>DÓNDE VERLO</small><strong>' + safe(info.broadcast) + '</strong></div></div>'
     + '</div><div class="match-venue"><div><small>SEDE</small><strong>' + safe(info.venueName) + '</strong><span>' + safe(info.venuePlace) + '</span></div></div></section>';
 }
 
