@@ -1826,6 +1826,84 @@ function renderPlayerRatings(event) {
   return '<section class="detail-section player-ratings"><div class="detail-section-title"><h4>CALIFICACIONES</h4><span class="' + (phase === 'finished' ? 'confirmed' : '') + '">' + label + '</span></div>'
     + content + '<details class="rating-method"><summary>CRITERIOS Y ESCALA</summary><p>Base 6,00 · límite 0,00–10,00. Suma por goles, asistencias, remates al arco, pases clave, regates, entradas, intercepciones, despejes, recuperaciones, duelos ganados y atajadas. Resta por tarjetas, goles en contra, faltas, pérdidas, errores y penales fallados o cometidos. Se actualiza con las estadísticas que ESPN publique.</p></details></section>';
 }
+
+function matchOfficial(event) {
+  const competition = getCompetition(event);
+  const sources = [
+    competition.officials, event.officials,
+    state.matchDetails?.officials,
+    state.matchDetails?.header?.competitions?.[0]?.officials
+  ];
+  for (const source of sources) {
+    if (Array.isArray(source) && source.length) return source[0];
+  }
+  return null;
+}
+function officialCardMetric(official, aliases) {
+  if (!official || typeof official !== 'object') return '';
+  const wanted = aliases.map(value => String(value).toLowerCase().replace(/[^a-z0-9]/g, ''));
+  let result = '';
+  const walk = (value, depth = 0) => {
+    if (!value || result || depth > 6) return;
+    if (Array.isArray(value)) {
+      value.forEach(item => walk(item, depth + 1));
+      return;
+    }
+    if (typeof value !== 'object') return;
+    for (const [key, child] of Object.entries(value)) {
+      const normalized = String(key).toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (wanted.some(alias => normalized === alias || normalized.includes(alias))) {
+        const candidate = child && typeof child === 'object'
+          ? child.displayValue ?? child.value ?? child.average ?? child.avg ?? child.display
+          : child;
+        if (candidate !== undefined && candidate !== null && candidate !== '') {
+          result = String(candidate);
+          return;
+        }
+      }
+      walk(child, depth + 1);
+      if (result) return;
+    }
+  };
+  walk(official);
+  return result;
+}
+function matchInfoData(event) {
+  const competition = getCompetition(event);
+  const dateValue = event.date || competition.date || event.startDate;
+  let dateLabel = 'Fecha a confirmar';
+  let timeLabel = 'Hora a confirmar';
+  if (dateValue) {
+    try {
+      const date = new Date(dateValue);
+      dateLabel = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
+      timeLabel = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+    } catch { /* La fuente puede entregar una fecha incompleta. */ }
+  }
+  const league = event.league?.name || competition.league?.name || competition.league?.shortName || LEAGUES.find(item => item.id === event._leagueId)?.name || 'Competencia a confirmar';
+  const round = competition.round?.displayName || competition.round?.name || competition.type?.text || competition.week?.text || event.week?.text || '';
+  const venue = competition.venue || event.venue || {};
+  const address = venue.address || {};
+  const venueName = venue.fullName || venue.displayName || venue.name || 'Sede a confirmar';
+  const venuePlace = [address.city, address.state, address.country].filter(Boolean).join(', ') || venue.location || 'Ubicación a confirmar';
+  const official = matchOfficial(event);
+  const refereeName = official?.displayName || official?.fullName || official?.name || official?.athlete?.displayName || 'A confirmar';
+  const redCards = officialCardMetric(official, ['redCardsPerGame','redCardAverage','averageRedCards','redCardsAvg']);
+  const yellowCards = officialCardMetric(official, ['yellowCardsPerGame','yellowCardAverage','averageYellowCards','yellowCardsAvg']);
+  return { dateLabel, timeLabel, competition: round ? league + ', ' + round : league, refereeName, redCards, yellowCards, venueName, venuePlace };
+}
+function renderMatchInfo(event) {
+  const info = matchInfoData(event);
+  const cards = (info.redCards || info.yellowCards)
+    ? '<div class="match-info-cards"><span><i class="card-red"></i>' + safe(info.redCards || '—') + '</span><span><i class="card-yellow"></i>' + safe(info.yellowCards || '—') + '</span></div>'
+    : '<small class="match-info-muted">Promedios de tarjetas no publicados</small>';
+  return '<section class="detail-section match-info-card"><div class="match-info-grid">'
+    + '<div class="match-info-item match-info-date"><span class="match-info-icon">▣</span><div><small>FECHA Y HORA</small><strong>' + safe(info.dateLabel + ' · ' + info.timeLabel) + '</strong></div></div>'
+    + '<div class="match-info-item"><span class="match-info-icon">◈</span><div><small>COMPETENCIA</small><strong>' + safe(info.competition) + '</strong></div></div>'
+    + '<div class="match-info-item"><span class="match-info-icon">⚑</span><div><small>ÁRBITRO</small><strong>' + safe(info.refereeName) + '</strong>' + cards + '</div></div>'
+    + '</div><div class="match-venue"><div><small>SEDE</small><strong>' + safe(info.venueName) + '</strong><span>' + safe(info.venuePlace) + '</span></div></div></section>';
+}
+
 function renderMatchDetails(event) {
   if (state.playerProfile && state.playerProfile.matchId === String(event.id)) return renderPlayerProfile(event);
   if (state.teamProfile && state.teamProfile.matchId === String(event.id)) return renderTeamProfile();
@@ -1841,7 +1919,7 @@ function renderMatchDetails(event) {
   const awayLink = teamProfileButton(away, 'away', awayName);
   return '<aside class="match-details" aria-label="Detalle del partido">'
     + '<div class="detail-heading"><div><span>DETALLE DEL PARTIDO · ' + statusLabel + '</span><h3>' + homeLink + ' <b>vs</b> ' + awayLink + '</h3></div><button type="button" class="detail-close" data-close-match-details aria-label="Cerrar detalle">×</button></div>'
-    + renderFollowControls(event) + renderAdvancedStats(event) + renderMatchSummary(event)
+    + renderFollowControls(event) + renderMatchInfo(event) + renderAdvancedStats(event) + renderMatchSummary(event)
     + (phase === 'finished' ? '' : renderPrediction(event))
     + renderHeadToHead(event)
     + renderPlayerRatings(event)
