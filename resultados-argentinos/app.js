@@ -1902,7 +1902,7 @@ function matchBroadcast(event) {
   sources.forEach(source => visit(source));
   if (labels.length) return labels.join(' · ');
   const fallbackByLeague = {
-    'arg.1': 'LPF Play',
+    'arg.1': 'ESPN Premium / TNT Sports Premium',
     'arg.copa': 'TyC Sports',
     'eng.1': 'ESPN / Disney+',
     'eng.league_cup': 'ESPN / Disney+',
