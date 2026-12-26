@@ -355,3 +355,6 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 @media(max-width:600px){.summary-modal-backdrop{padding:10px}.summary-modal{max-height:calc(100vh - 20px);border-radius:10px}.summary-modal-heading{padding:13px}.summary-modal-note{margin-right:13px;margin-left:13px}.summary-modal-external{margin:10px 13px 14px}}
 
 .summary-embed-fallback strong{display:block;margin-bottom:8px;color:var(--white);font-size:14px}.summary-embed-fallback p{max-width:520px;margin:0;color:var(--muted);font-size:10px;line-height:1.5}
+
+.summary-embed-wrap.is-fallback{aspect-ratio:auto;min-height:250px;display:grid;place-items:center;padding:30px;background:linear-gradient(145deg,#0b202c,#061017)}
+.summary-embed-wrap.is-fallback .summary-embed-fallback{height:auto;min-height:0;display:block;max-width:520px;text-align:center}
