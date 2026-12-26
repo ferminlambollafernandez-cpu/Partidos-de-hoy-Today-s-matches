@@ -362,7 +362,7 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 
 /* Información principal del partido: fecha, competencia, árbitro y sede */
 .match-info-card{padding:0;overflow:hidden;border-color:rgba(121,215,237,.18);background:#08141d}
-.match-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.match-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
 .match-info-item{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:14px 12px;border-right:1px solid rgba(121,215,237,.1)}
 .match-info-item:last-child{border-right:0}
 .match-info-icon{flex:0 0 17px;color:var(--sky);font-size:15px;line-height:1.25;text-align:center}
