@@ -2890,7 +2890,7 @@ function matchSummaryData(event) {
   texts.sort((a, b) => b.text.length - a.text.length);
   return { text: texts[0]?.text || '', title: texts[0]?.title || 'Resumen del partido', links: links.slice(0, 3) };
 }
-function summarySearchQuery(event) {
+function summarySearchQuery(event, summary = null) {
   const participants = getParticipants(event);
   const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
   const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
@@ -2903,6 +2903,7 @@ function summarySearchQuery(event) {
   const round = competition.round?.displayName || competition.round?.name || '';
   const dateValue = event.date || competition.date || event.startDate;
   let dateLabel = '';
+  let isoDate = '';
   let year = '';
   if (dateValue) {
     try {
@@ -2910,29 +2911,37 @@ function summarySearchQuery(event) {
       dateLabel = new Intl.DateTimeFormat('es-AR', {
         timeZone: TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric'
       }).format(date);
+      isoDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(date);
       year = String(date.getFullYear());
     } catch { /* Se mantiene la búsqueda sin fecha si la fuente no entrega una fecha válida. */ }
   }
   const scores = eventScore(event);
-  const score = scores[0] != null && scores[1] != null ? String(scores[0]) + '-' + String(scores[1]) : '';
-  const scoreParts = score ? score.split('-') : [];
+  const scoreDash = scores[0] != null && scores[1] != null ? String(scores[0]) + '-' + String(scores[1]) : '';
+  const scoreSpaced = scores[0] != null && scores[1] != null ? String(scores[0]) + ' ' + String(scores[1]) : '';
+  const sourceTitle = summary?.title || summary?.links?.[0]?.title || '';
+  const broadcaster = matchBroadcast(event);
   return [
     homeName,
-    scoreParts[0] || '',
-    scoreParts[1] || '',
+    scoreDash,
+    scoreSpaced,
     awayName,
     'resumen goles',
     league,
     round,
     year,
-    dateLabel
+    isoDate,
+    dateLabel,
+    broadcaster,
+    sourceTitle
   ].filter(Boolean).join(' ');
 }
 function renderMatchSummary(event) {
   const summary = matchSummaryData(event);
   if (!summary.links.length) return '';
   const link = summary.links[0];
-  const youtubeQuery = summarySearchQuery(event);
+  const youtubeQuery = summarySearchQuery(event, summary);
   return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
     + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button></div>'
     + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
