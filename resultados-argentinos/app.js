@@ -2141,7 +2141,7 @@ function openSummaryModal(url, copy = '') {
   const root = document.querySelector('#summaryModalRoot');
   if (!root) return;
   const embed = summaryEmbedUrl(raw);
-  const blockedByEspn = !embed && /espn\\.com/i.test(raw);
+  const blockedByEspn = !embed && /espn\.com/i.test(raw);
   if (blockedByEspn) {
     try { window.open(raw, '_blank', 'noopener,noreferrer'); } catch { /* El navegador puede bloquear pestañas automáticas. */ }
   }
