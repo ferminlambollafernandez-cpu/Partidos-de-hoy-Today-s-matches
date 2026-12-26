@@ -358,3 +358,25 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 
 .summary-embed-wrap.is-fallback{aspect-ratio:auto;min-height:250px;display:grid;place-items:center;padding:30px;background:linear-gradient(145deg,#0b202c,#061017)}
 .summary-embed-wrap.is-fallback .summary-embed-fallback{height:auto;min-height:0;display:block;max-width:520px;text-align:center}
+
+
+/* Información principal del partido: fecha, competencia, árbitro y sede */
+.match-info-card{padding:0;overflow:hidden;border-color:rgba(121,215,237,.18);background:#08141d}
+.match-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.match-info-item{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:14px 12px;border-right:1px solid rgba(121,215,237,.1)}
+.match-info-item:last-child{border-right:0}
+.match-info-icon{flex:0 0 17px;color:var(--sky);font-size:15px;line-height:1.25;text-align:center}
+.match-info-item>div{display:grid;min-width:0;gap:4px}
+.match-info-item small,.match-venue small{color:#829ca6;font-size:7px;font-weight:900;letter-spacing:.65px}
+.match-info-item strong{overflow:hidden;color:var(--white);font-size:10px;line-height:1.28;text-overflow:ellipsis}
+.match-info-cards{display:flex;gap:9px;align-items:center;margin-top:1px}
+.match-info-cards span{display:inline-flex;align-items:center;gap:5px;color:#c7d4d8;font-size:9px;font-weight:800}
+.card-red,.card-yellow{display:inline-block;width:11px;height:15px;border-radius:1px}
+.card-red{background:#e65b4c}
+.card-yellow{background:#ffd348}
+.match-info-muted{color:var(--muted);font-size:7px}
+.match-venue{display:flex;align-items:center;padding:12px;border-top:1px solid rgba(121,215,237,.1);background:rgba(121,215,237,.035)}
+.match-venue>div{display:grid;gap:4px}
+.match-venue strong{color:var(--white);font-size:11px}
+.match-venue span{color:var(--muted);font-size:9px}
+@media(max-width:650px){.match-info-grid{grid-template-columns:1fr}.match-info-item{border-right:0;border-bottom:1px solid rgba(121,215,237,.1)}.match-info-item:last-child{border-bottom:0}.match-venue{padding:11px 12px}}
