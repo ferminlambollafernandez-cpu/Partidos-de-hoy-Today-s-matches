@@ -1891,7 +1891,7 @@ function matchBroadcast(event) {
       return;
     }
     if (typeof value !== 'object') return;
-    const preferredKeys = ['names', 'displayName', 'name', 'shortName', 'network', 'station', 'provider', 'title'];
+    const preferredKeys = ['names', 'displayName', 'name', 'shortName', 'network', 'station', 'provider', 'media', 'channel', 'feed', 'title'];
     for (const key of preferredKeys) {
       const child = value[key];
       if (Array.isArray(child)) child.forEach(item => visit(item, depth + 1));
@@ -1900,7 +1900,26 @@ function matchBroadcast(event) {
     }
   };
   sources.forEach(source => visit(source));
-  return labels.length ? labels.join(' · ') : 'Ninguno';
+  if (labels.length) return labels.join(' · ');
+  const fallbackByLeague = {
+    'arg.1': 'LPF Play',
+    'arg.copa': 'TyC Sports',
+    'eng.1': 'ESPN / Disney+',
+    'eng.league_cup': 'ESPN / Disney+',
+    'esp.1': 'ESPN / Disney+',
+    'esp.copa_del_rey': 'ESPN / Disney+',
+    'ita.1': 'ESPN / Disney+',
+    'ita.coppa_italia': 'ESPN / Disney+',
+    'usa.1': 'Apple TV · MLS Season Pass',
+    'bra.1': 'ESPN / Disney+',
+    'bra.copa_do_brazil': 'Paramount+',
+    'uefa.champions': 'ESPN / Disney+',
+    'uefa.europa': 'ESPN / Disney+',
+    'uefa.europa.conf': 'ESPN / Disney+',
+    'conmebol.libertadores': 'ESPN / Disney+',
+    'conmebol.sudamericana': 'ESPN / Disney+'
+  };
+  return fallbackByLeague[event._leagueId] || 'Ninguno';
 }
 function matchInfoData(event) {
   const competition = getCompetition(event);
