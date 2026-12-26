@@ -1894,13 +1894,9 @@ function matchInfoData(event) {
 }
 function renderMatchInfo(event) {
   const info = matchInfoData(event);
-  const cards = (info.redCards || info.yellowCards)
-    ? '<div class="match-info-cards"><span><i class="card-red"></i>' + safe(info.redCards || '—') + '</span><span><i class="card-yellow"></i>' + safe(info.yellowCards || '—') + '</span></div>'
-    : '<small class="match-info-muted">Promedios de tarjetas no publicados</small>';
   return '<section class="detail-section match-info-card"><div class="match-info-grid">'
     + '<div class="match-info-item match-info-date"><span class="match-info-icon">▣</span><div><small>FECHA Y HORA</small><strong>' + safe(info.dateLabel + ' · ' + info.timeLabel) + '</strong></div></div>'
     + '<div class="match-info-item"><span class="match-info-icon">◈</span><div><small>COMPETENCIA</small><strong>' + safe(info.competition) + '</strong></div></div>'
-    + '<div class="match-info-item"><span class="match-info-icon">⚑</span><div><small>ÁRBITRO</small><strong>' + safe(info.refereeName) + '</strong>' + cards + '</div></div>'
     + '</div><div class="match-venue"><div><small>SEDE</small><strong>' + safe(info.venueName) + '</strong><span>' + safe(info.venuePlace) + '</span></div></div></section>';
 }
 
