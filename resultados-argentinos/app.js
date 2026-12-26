@@ -2915,15 +2915,17 @@ function summarySearchQuery(event) {
   }
   const scores = eventScore(event);
   const score = scores[0] != null && scores[1] != null ? String(scores[0]) + '-' + String(scores[1]) : '';
+  const scoreParts = score ? score.split('-') : [];
   return [
-    '"' + homeName + '"',
-    '"' + awayName + '"',
+    homeName,
+    scoreParts[0] || '',
+    scoreParts[1] || '',
+    awayName,
     'resumen goles',
     league,
     round,
     year,
-    dateLabel,
-    score
+    dateLabel
   ].filter(Boolean).join(' ');
 }
 function renderMatchSummary(event) {
