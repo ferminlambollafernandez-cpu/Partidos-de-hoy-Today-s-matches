@@ -2715,14 +2715,12 @@ function matchSummaryData(event) {
 }
 function renderMatchSummary(event) {
   const summary = matchSummaryData(event);
-  if (!summary.text && !summary.links.length) return '';
-  const text = summary.text ? '<p class="match-summary-copy">' + safe(summary.text) + '</p>' : '';
-  const links = summary.links.length
-    ? '<div class="match-summary-links">' + summary.links.map(link => '<a href="' + safe(link.url) + '" target="_blank" rel="noopener noreferrer">' + safe(link.title) + ' ↗</a>').join('') + '</div>'
-    : '';
-  return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>EN INTERNET</span></div>'
-    + (summary.title && summary.title !== 'Resumen del partido' ? '<strong class="match-summary-title">' + safe(summary.title) + '</strong>' : '')
-    + text + links + '</section>';
+  if (!summary.links.length) return '';
+  const link = summary.links[0];
+  return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
+    + '<div class="match-summary-links"><a href="' + safe(link.url) + '" target="_blank" rel="noopener noreferrer">RESUMEN ↗</a></div>'
+    + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
+    + '</section>';
 }
 
 function renderStandings() {
