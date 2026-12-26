@@ -562,7 +562,7 @@ function renderFollowControls(event) {
     + '<button type="button" class="alerts-button ' + (state.alertsEnabled ? 'active' : '') + '" data-enable-alerts>' + (state.alertsEnabled ? 'AVISOS ACTIVOS' : 'ACTIVAR AVISOS') + '</button>' + renderWeatherCard(event) + '</div>'
     + '<p class="alert-limit-note">Avisos disponibles mientras la página esté abierta.</p>';
 }
-const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {}, searchType: 'matches', searchQuery: '' };
+const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {}, searchType: 'matches', searchQuery: '', summaryModalUrl: '' };
 
 function dateParts(key) {
   const [year, month, day] = key.split('-').map(Number);
@@ -2110,6 +2110,49 @@ function openSearchPlayer(record) {
   document.querySelector('#resultados')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+
+function summaryEmbedUrl(url) {
+  const raw = String(url || '').trim();
+  if (!/^https?:\/\//i.test(raw)) return '';
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    let videoId = '';
+    if (host === 'youtu.be') videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+    if (host.includes('youtube.com')) videoId = parsed.searchParams.get('v') || parsed.pathname.match(/\/(?:shorts|embed)\/([^/?]+)/)?.[1] || '';
+    if (videoId) return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(videoId) + '?autoplay=1&rel=0';
+    if (host.includes('vimeo.com')) {
+      const match = parsed.pathname.match(/\/(?:video\/)?(\d+)/);
+      if (match) return 'https://player.vimeo.com/video/' + match[1] + '?autoplay=1';
+    }
+  } catch { return ''; }
+  return raw;
+}
+function closeSummaryModal() {
+  state.summaryModalUrl = '';
+  const root = document.querySelector('#summaryModalRoot');
+  if (root) root.innerHTML = '';
+}
+function openSummaryModal(url) {
+  const raw = String(url || '').trim();
+  if (!/^https?:\/\//i.test(raw)) return;
+  state.summaryModalUrl = raw;
+  const root = document.querySelector('#summaryModalRoot');
+  if (!root) return;
+  const embed = summaryEmbedUrl(raw);
+  root.innerHTML = '<div class="summary-modal-backdrop" data-close-summary-modal>'
+    + '<section class="summary-modal" role="dialog" aria-modal="true" aria-label="Resumen del partido">'
+    + '<div class="summary-modal-heading"><div><span>VIDEO DEL PARTIDO</span><h3>RESUMEN</h3></div><button type="button" data-close-summary-modal aria-label="Cerrar resumen">×</button></div>'
+    + '<div class="summary-embed-wrap">' + (embed ? '<iframe src="' + safe(embed) + '" title="Resumen del partido" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"></iframe>' : '<div class="summary-embed-fallback">La fuente no permite incrustar el video en la página.</div>') + '</div>'
+    + '<p class="summary-modal-note">En este link abajo está el video del partido resumen.</p>'
+    + '<a class="summary-modal-external" href="' + safe(raw) + '" target="_blank" rel="noopener noreferrer">Abrir resumen completo ↗</a>'
+    + '</section></div>';
+  root.querySelectorAll('[data-close-summary-modal]').forEach(element => element.addEventListener('click', event => {
+    if (event.target === element || element.classList.contains('summary-modal-heading') === false && event.target.closest('.summary-modal-heading button')) closeSummaryModal();
+  }));
+  root.querySelector('.summary-modal-heading button')?.addEventListener('click', closeSummaryModal);
+}
+
 function renderMatches() {
   const list = document.querySelector('#matchList');
   const filtered = state.filter === 'all' ? state.matches : state.matches.filter(event => matchState(event) === state.filter);
@@ -2251,6 +2294,10 @@ function renderMatches() {
     renderMatches();
   }));
   list.querySelector('[data-enable-alerts]')?.addEventListener('click', enableMatchAlerts);
+  list.querySelectorAll('[data-summary-url]').forEach(button => button.addEventListener('click', event => {
+    event.stopPropagation();
+    openSummaryModal(button.dataset.summaryUrl);
+  }));
   list.querySelectorAll('[data-player-profile]').forEach(button => button.addEventListener('click', () => {
     const event = selectedEventRecord();
     if (event) openPlayerProfile(event, button);
@@ -2718,7 +2765,7 @@ function renderMatchSummary(event) {
   if (!summary.links.length) return '';
   const link = summary.links[0];
   return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
-    + '<div class="match-summary-links"><a href="' + safe(link.url) + '" target="_blank" rel="noopener noreferrer">RESUMEN ↗</a></div>'
+    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '">RESUMEN</button></div>'
     + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
     + '</section>';
 }
@@ -2860,6 +2907,9 @@ const datePicker = document.querySelector('#datePicker');
 datePicker.value = state.date;
 datePicker.addEventListener('change', () => {
   if (datePicker.value) selectDate(datePicker.value);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state.summaryModalUrl) closeSummaryModal();
 });
 const globalSearchInput = document.querySelector('#globalSearch');
 const clearSearchButton = document.querySelector('#clearSearch');
