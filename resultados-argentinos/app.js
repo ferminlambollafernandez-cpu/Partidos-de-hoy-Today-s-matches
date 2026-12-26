@@ -2141,11 +2141,15 @@ function openSummaryModal(url, copy = '') {
   const root = document.querySelector('#summaryModalRoot');
   if (!root) return;
   const embed = summaryEmbedUrl(raw);
-  const fallback = '<div class="summary-embed-fallback"><strong>Resumen disponible en ESPN</strong><p>' + safe(copy || 'ESPN no permite incrustar este video dentro de otra web. Usá el botón para abrirlo sin el error de conexión.') + '</p></div>';
+  const blockedByEspn = !embed && /espn\\.com/i.test(raw);
+  if (blockedByEspn) {
+    try { window.open(raw, '_blank', 'noopener,noreferrer'); } catch { /* El navegador puede bloquear pestañas automáticas. */ }
+  }
+  const fallback = '<div class="summary-embed-fallback"><strong>' + (blockedByEspn ? 'El video se abrió en una pestaña nueva' : 'Resumen disponible') + '</strong><p>' + safe(copy || (blockedByEspn ? 'ESPN no permite reproducir este video dentro de otra web.' : 'La fuente no permite incrustar este video en la página.')) + '</p></div>';
   root.innerHTML = '<div class="summary-modal-backdrop" data-close-summary-modal>'
     + '<section class="summary-modal" role="dialog" aria-modal="true" aria-label="Resumen del partido">'
     + '<div class="summary-modal-heading"><div><span>VIDEO DEL PARTIDO</span><h3>RESUMEN</h3></div><button type="button" data-close-summary-modal aria-label="Cerrar resumen">×</button></div>'
-    + '<div class="summary-embed-wrap">' + (embed ? '<iframe src="' + safe(embed) + '" title="Resumen del partido" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"></iframe>' : fallback) + '</div>'
+    + '<div class="summary-embed-wrap' + (embed ? '' : ' is-fallback') + '">' + (embed ? '<iframe src="' + safe(embed) + '" title="Resumen del partido" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="eager"></iframe>' : fallback) + '</div>'
     + '<p class="summary-modal-note">En este link abajo está el video del partido resumen.</p>'
     + '<a class="summary-modal-external" href="' + safe(raw) + '" target="_blank" rel="noopener noreferrer">Abrir resumen completo ↗</a>'
     + '</section></div>';
