@@ -2231,7 +2231,7 @@ function renderSearch() {
   }
   results.innerHTML = records.map((record, index) => {
     if (record.type === 'match') {
-      return '<button type="button" class="search-result" data-search-kind="match" data-search-index="' + index + '"><span class="search-result-kind">PARTIDO · ' + safe(record.leagueName) + '</span><span class="search-result-main"><strong>' + safe(record.homeName) + ' <i>vs</i> ' + safe(record.awayName) + '</strong><b>' + safe(searchPhaseLabel(record.phase)) + '</b></span><span class="search-result-meta">' + safe(record.dateLabel) + '</span></button>';
+      return '<button type="button" class="search-result" data-search-kind="match" data-search-index="' + index + '"><span class="search-result-kind">PARTIDO · ' + safe(record.leagueName) + '</span><span class="search-result-main"><strong>' + safe(record.homeName) + ' <i>' + safe(record.scoreLabel || 'vs') + '</i> ' + safe(record.awayName) + '</strong><b>' + safe(searchPhaseLabel(record.phase)) + '</b></span><span class="search-result-meta">' + safe(record.dateLabel) + '</span></button>';
     }
     if (record.type === 'team') {
       return '<button type="button" class="search-result" data-search-kind="team" data-search-index="' + index + '"><span class="search-result-kind">EQUIPO</span><span class="search-result-main"><strong>' + safe(record.name) + '</strong><b>' + safe(record.abbreviation || 'CLUB') + '</b></span><span class="search-result-meta">' + safe(searchLeagueName(record.event || {}, record.leagueId)) + '</span></button>';
