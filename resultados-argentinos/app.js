@@ -2901,25 +2901,11 @@ function summarySearchQuery(event) {
     || LEAGUES.find(item => item.id === event._leagueId)?.name
     || '';
   const round = competition.round?.displayName || competition.round?.name || '';
-  const dateValue = event.date || competition.date || event.startDate;
-  let dateLabel = '';
-  let year = '';
-  if (dateValue) {
-    try {
-      const date = new Date(dateValue);
-      dateLabel = new Intl.DateTimeFormat('es-AR', {
-        timeZone: TIME_ZONE, day: 'numeric', month: 'long'
-      }).format(date);
-      year = new Intl.DateTimeFormat('en', {
-        timeZone: TIME_ZONE, year: 'numeric'
-      }).format(date);
-    } catch { /* Se mantiene la búsqueda sin fecha si la fuente no entrega una fecha válida. */ }
-  }
   const scores = eventScore(event);
   const score = scores[0] != null && scores[1] != null
     ? String(scores[0]) + ' ' + String(scores[1])
     : '';
-  return [homeName, score, awayName, 'resumen', league, round, dateLabel, year]
+  return [homeName, score, awayName, 'resumen', league, round]
     .filter(Boolean).join(' ');
 }
 function renderMatchSummary(event) {
