@@ -380,3 +380,20 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 .match-venue strong{color:var(--white);font-size:11px}
 .match-venue span{color:var(--muted);font-size:9px}
 @media(max-width:650px){.match-info-grid{grid-template-columns:1fr}.match-info-item{border-right:0;border-bottom:1px solid rgba(121,215,237,.1)}.match-info-item:last-child{border-bottom:0}.match-venue{padding:11px 12px}}
+
+/* Cuotas de casas de apuestas */
+.bookmaker-section{border-color:rgba(255,211,72,.25)}
+.bookmaker-card{margin-top:9px;padding:10px;border:1px solid rgba(121,215,237,.14);border-radius:8px;background:rgba(4,15,22,.34)}
+.bookmaker-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.bookmaker-card-head strong{color:var(--white);font-size:10px}
+.bookmaker-card-head span{color:var(--yellow);font-size:7px;font-weight:900;letter-spacing:.8px}
+.bookmaker-odds-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bookmaker-odds-grid div{display:grid;gap:4px;padding:7px 6px;border:1px solid rgba(121,215,237,.1);border-radius:5px;background:rgba(121,215,237,.035)}
+.bookmaker-odds-grid small{overflow:hidden;color:var(--muted);font-size:7px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.bookmaker-odds-grid b{color:var(--sky);font-size:13px}
+.bookmaker-total,.bookmaker-note{margin:8px 0 0;color:var(--muted);font-size:8px}
+.bookmaker-total strong{color:var(--yellow)}
+.bookmaker-note{line-height:1.4}
+.summary-live-button{display:inline-flex;align-items:center;justify-content:center;min-width:118px;padding:9px 16px;border:1px solid rgba(232,91,76,.55);border-radius:7px;background:rgba(232,91,76,.12);color:#ff9f91;font-size:9px;font-weight:900;letter-spacing:1px;text-decoration:none}
+.summary-live-button:hover{border-color:#ff8173;background:rgba(232,91,76,.2);color:#ffd5cf;transform:translateY(-1px)}
+@media(max-width:560px){.bookmaker-odds-grid{grid-template-columns:1fr}.bookmaker-odds-grid div{display:flex;align-items:center;justify-content:space-between}}
