@@ -3047,22 +3047,14 @@ function summarySearchQuery(event) {
   return [homeName, score, awayName, 'resumen', league, round]
     .filter(Boolean).join(' ');
 }
-function youtubeLiveUrl(event) {
-  const participants = getParticipants(event);
-  const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
-  const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
-  return youtubeSummaryUrl(homeName + ' ' + awayName + ' en vivo');
-}
 function renderMatchSummary(event) {
   const summary = matchSummaryData(event);
   if (!summary.links.length) return '';
   const link = summary.links[0];
   const youtubeQuery = summarySearchQuery(event);
-  const liveUrl = youtubeLiveUrl(event);
   return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
-    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button>'
-    + '<a class="summary-live-button" href="' + safe(liveUrl) + '" target="_blank" rel="noopener noreferrer">EN VIVO ↗</a></div>'
-    + '<p class="match-summary-note">Resumen del partido y búsqueda de la transmisión en YouTube.</p>'
+    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button></div>'
+    + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
     + '</section>';
 }
 
