@@ -360,6 +360,64 @@ function renderPredictionMetric(summary) {
     + '<span><b>' + safe(summary.matches ? summary.avgFor.toFixed(1) : '—') + '</b><small>GF/P</small></span>'
     + '<span><b>' + safe(summary.matches ? summary.avgAgainst.toFixed(1) : '—') + '</b><small>GC/P</small></span></div>';
 }
+function bookmakerOddsValue(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'object') return String(value);
+  const keys = ['displayValue', 'moneyLine', 'moneyline', 'decimal', 'odds', 'price', 'value'];
+  for (const key of keys) {
+    if (value[key] !== undefined && value[key] !== null && value[key] !== '') return String(value[key]);
+  }
+  return '';
+}
+function bookmakerMarketList(event) {
+  const competition = getCompetition(event);
+  const sources = [
+    competition.odds, event.odds,
+    state.matchDetails?.odds,
+    state.matchDetails?.header?.competitions?.[0]?.odds
+  ];
+  const markets = [];
+  sources.forEach(source => {
+    const items = Array.isArray(source) ? source : source ? [source] : [];
+    items.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const provider = item.provider?.displayName || item.provider?.name || item.providerName || item.bookmaker || item.name || 'Casa de apuestas';
+      const homeRaw = item.homeTeamOdds || item.homeOdds || item.home || item.homeMoneyLine;
+      const awayRaw = item.awayTeamOdds || item.awayOdds || item.away || item.awayMoneyLine;
+      const drawRaw = item.drawOdds || item.tieOdds || item.draw || item.drawMoneyLine;
+      let home = bookmakerOddsValue(homeRaw);
+      let draw = bookmakerOddsValue(drawRaw);
+      let away = bookmakerOddsValue(awayRaw);
+      if (!home && !draw && !away && item.details) {
+        const values = String(item.details).match(/[+-]?\d+(?:\.\d+)?/g) || [];
+        if (values.length >= 3) [home, draw, away] = values;
+      }
+      const overUnder = bookmakerOddsValue(item.overUnder ?? item.total ?? item.totalPoints);
+      if (!home && !draw && !away && !overUnder) return;
+      const key = provider + '|' + home + '|' + draw + '|' + away + '|' + overUnder;
+      if (markets.some(market => market.key === key)) return;
+      markets.push({ key, provider, home, draw, away, overUnder });
+    });
+  });
+  return markets.slice(0, 3);
+}
+function renderBookmakerOdds(event) {
+  const markets = bookmakerMarketList(event);
+  const { home, away } = getParticipants(event);
+  const homeName = home.team?.shortDisplayName || home.team?.displayName || home.team?.name || 'Local';
+  const awayName = away.team?.shortDisplayName || away.team?.displayName || away.team?.name || 'Visitante';
+  if (!markets.length) {
+    return '<section class="detail-section bookmaker-section"><div class="detail-section-title"><h4>PREDICCIONES DE LAS CASAS</h4><span>CUOTAS</span></div><div class="detail-note">Las casas de apuestas todavía no publicaron cuotas para este partido.</div></section>';
+  }
+  return '<section class="detail-section bookmaker-section"><div class="detail-section-title"><h4>PREDICCIONES DE LAS CASAS</h4><span>CUOTAS 1X2</span></div>'
+    + markets.map(market => '<article class="bookmaker-card"><div class="bookmaker-card-head"><strong>' + safe(market.provider) + '</strong><span>1X2</span></div>'
+      + '<div class="bookmaker-odds-grid"><div><small>1 · ' + safe(homeName) + '</small><b>' + safe(market.home || '—') + '</b></div>'
+      + '<div><small>X · EMPATE</small><b>' + safe(market.draw || '—') + '</b></div>'
+      + '<div><small>2 · ' + safe(awayName) + '</small><b>' + safe(market.away || '—') + '</b></div></div>'
+      + (market.overUnder ? '<p class="bookmaker-total">Total de goles: <strong>' + safe(market.overUnder) + '</strong></p>' : '')
+      + '</article>').join('')
+    + '<p class="bookmaker-note">Cuotas informativas, sujetas a cambios de cada casa de apuestas.</p></section>';
+}
 function renderPrediction(event) {
   const id = String(event.id || '');
   const entry = state.predictions?.[id];
@@ -1960,14 +2018,13 @@ function renderMatchDetails(event) {
   const phase = matchState(event);
   if (!state.weather?.[String(event.id)] && !state.weatherLoading?.[String(event.id)]) loadMatchWeather(event);
   if (!state.headToHead?.[String(event.id)] && !state.headToHeadLoading?.[String(event.id)]) loadHeadToHead(event);
-  if (phase !== 'finished' && !state.predictions?.[String(event.id)] && !state.predictionLoading?.[String(event.id)]) loadPrediction(event);
   const statusLabel = phase === 'live' ? 'EN JUEGO' : phase === 'finished' ? 'FINAL' : 'PRÓXIMO';
   const homeLink = teamProfileButton(home, 'home', homeName);
   const awayLink = teamProfileButton(away, 'away', awayName);
   return '<aside class="match-details" aria-label="Detalle del partido">'
     + '<div class="detail-heading"><div><span>DETALLE DEL PARTIDO · ' + statusLabel + '</span><h3>' + homeLink + ' <b>vs</b> ' + awayLink + '</h3></div><button type="button" class="detail-close" data-close-match-details aria-label="Cerrar detalle">×</button></div>'
     + renderFollowControls(event) + renderMatchInfo(event) + renderAdvancedStats(event) + renderMatchSummary(event)
-    + (phase === 'finished' ? '' : renderPrediction(event))
+    + renderBookmakerOdds(event)
     + renderHeadToHead(event)
     + renderPlayerRatings(event)
 
@@ -2990,14 +3047,22 @@ function summarySearchQuery(event) {
   return [homeName, score, awayName, 'resumen', league, round]
     .filter(Boolean).join(' ');
 }
+function youtubeLiveUrl(event) {
+  const participants = getParticipants(event);
+  const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
+  const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
+  return youtubeSummaryUrl(homeName + ' ' + awayName + ' en vivo');
+}
 function renderMatchSummary(event) {
   const summary = matchSummaryData(event);
   if (!summary.links.length) return '';
   const link = summary.links[0];
   const youtubeQuery = summarySearchQuery(event);
+  const liveUrl = youtubeLiveUrl(event);
   return '<section class="detail-section match-summary"><div class="detail-section-title"><h4>RESUMEN DEL PARTIDO</h4><span>VIDEO</span></div>'
-    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button></div>'
-    + '<p class="match-summary-note">En este link abajo está el video del partido resumen.</p>'
+    + '<div class="match-summary-links"><button type="button" class="summary-open-button" data-summary-url="' + safe(link.url) + '" data-summary-copy="' + safe(summary.text || '') + '" data-summary-query="' + safe(youtubeQuery) + '">RESUMEN</button>'
+    + '<a class="summary-live-button" href="' + safe(liveUrl) + '" target="_blank" rel="noopener noreferrer">EN VIVO ↗</a></div>'
+    + '<p class="match-summary-note">Resumen del partido y búsqueda de la transmisión en YouTube.</p>'
     + '</section>';
 }
 
