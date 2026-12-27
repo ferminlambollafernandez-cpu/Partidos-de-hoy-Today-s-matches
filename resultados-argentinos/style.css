@@ -397,3 +397,17 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 .summary-live-button{display:inline-flex;align-items:center;justify-content:center;min-width:118px;padding:9px 16px;border:1px solid rgba(232,91,76,.55);border-radius:7px;background:rgba(232,91,76,.12);color:#ff9f91;font-size:9px;font-weight:900;letter-spacing:1px;text-decoration:none}
 .summary-live-button:hover{border-color:#ff8173;background:rgba(232,91,76,.2);color:#ffd5cf;transform:translateY(-1px)}
 @media(max-width:560px){.bookmaker-odds-grid{grid-template-columns:1fr}.bookmaker-odds-grid div{display:flex;align-items:center;justify-content:space-between}}
+
+/* Presentación final para compartir */
+.share-button{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid rgba(121,215,237,.28);border-radius:6px;background:rgba(121,215,237,.06);color:var(--sky);font-size:9px;font-weight:900;letter-spacing:.8px;cursor:pointer;transition:.18s ease}
+.share-button:hover{border-color:var(--yellow);background:rgba(255,211,72,.1);color:var(--yellow);transform:translateY(-1px)}
+.share-button span,.hero-cta span{font-size:13px}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+.hero-cta{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border:1px solid rgba(255,211,72,.48);border-radius:6px;background:linear-gradient(135deg,rgba(255,211,72,.18),rgba(255,211,72,.06));color:var(--yellow);font-size:9px;font-weight:900;letter-spacing:1px;text-decoration:none;transition:.18s ease}
+.hero-cta:hover{border-color:var(--yellow);background:rgba(255,211,72,.23);transform:translateY(-1px)}
+.hero-cta.secondary{border-color:rgba(121,215,237,.35);background:rgba(121,215,237,.08);color:var(--sky);cursor:pointer}
+.hero-cta.secondary:hover{border-color:var(--sky);background:rgba(121,215,237,.15);color:var(--white)}
+.site-toast{position:fixed;right:22px;bottom:22px;z-index:50;max-width:300px;padding:11px 14px;border:1px solid rgba(121,215,237,.35);border-radius:8px;background:rgba(8,23,32,.96);box-shadow:0 14px 40px rgba(0,0,0,.35);color:var(--white);font-size:10px;font-weight:800;opacity:0;pointer-events:none;transform:translateY(8px);transition:.2s ease}
+.site-toast.is-visible{opacity:1;transform:translateY(0)}
+@media(max-width:900px){.main-nav{gap:17px}.topbar{gap:18px}.share-button{padding:8px 9px}}
+@media(max-width:700px){.share-button{font-size:0;padding:9px 10px}.share-button span{font-size:15px}.hero-actions{margin-top:16px}.hero-cta{padding:9px 11px;font-size:8px}.site-toast{right:14px;bottom:14px;left:14px;max-width:none;text-align:center}}
