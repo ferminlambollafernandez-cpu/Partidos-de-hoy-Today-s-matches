@@ -3161,6 +3161,37 @@ async function loadStandings() {
 async function loadAll() {
   await Promise.all([loadScores(), loadStandings()]);
 }
+function showSiteToast(message) {
+  const toast = document.querySelector('#siteToast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  clearTimeout(showSiteToast.timer);
+  showSiteToast.timer = setTimeout(() => toast.classList.remove('is-visible'), 2800);
+}
+async function shareSite() {
+  const url = window.location.href.split('#')[0];
+  const shareData = {
+    title: 'Fútbol Argentino — Resultados y tablas',
+    text: 'Resultados, goles, partidos y tablas en un solo lugar.',
+    url
+  };
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      showSiteToast('Enlace copiado. Ya podés compartirlo.');
+      return;
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+  }
+  window.prompt('Copiá este enlace para compartir la web:', url);
+}
+document.querySelectorAll('[data-share-site]').forEach(button => button.addEventListener('click', shareSite));
 document.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => {
   document.querySelector('.filter.active')?.classList.remove('active');
   button.classList.add('active');
