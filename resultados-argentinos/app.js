@@ -562,7 +562,7 @@ function renderFollowControls(event) {
     + '<button type="button" class="alerts-button ' + (state.alertsEnabled ? 'active' : '') + '" data-enable-alerts>' + (state.alertsEnabled ? 'AVISOS ACTIVOS' : 'ACTIVAR AVISOS') + '</button>' + renderWeatherCard(event) + '</div>'
     + '<p class="alert-limit-note">Avisos disponibles mientras la página esté abierta.</p>';
 }
-const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {}, searchType: 'matches', searchQuery: '', summaryModalUrl: '' };
+const state = { date: todayKey(), matches: [], feeds: [], tables: [], tableData: {}, activeStandings: 'arg.1', activeTable: 0, filter: 'all', season: null, scoresLoaded: false, selectedMatchId: null, matchDetails: null, matchDetailsLoading: false, matchDetailsError: false, matchDetailRequest: 0, teamProfile: null, teamProfileLoading: false, teamProfileTab: 'principal', teamProfileRequest: 0, playerProfile: null, playerProfileLoading: false, playerProfileRequest: 0, followedMatchIds: readFollowedMatches(), alertsEnabled: readLocalData(ALERTS_ENABLED_KEY, false), matchSnapshotsInitialized: false, detailSnapshots: {}, cardFetches: new Set(), finalDetailsLoadedFor: new Set(), weather: {}, weatherLoading: {}, headToHead: {}, headToHeadLoading: {}, headToHeadEvents: {}, predictions: {}, predictionLoading: {}, schedulePromises: {}, searchType: 'all', searchQuery: '', summaryModalUrl: '' };
 
 function dateParts(key) {
   const [year, month, day] = key.split('-').map(Number);
@@ -2014,9 +2014,16 @@ function searchLeagueName(event, leagueId) {
   const competition = getCompetition(event || {});
   return league?.name || competition.league?.name || competition.name || event?.league?.name || 'PARTIDO';
 }
-function searchTeamName(competitor) {
+function searchTeamVariants(competitor) {
   const team = competitor?.team || competitor || {};
-  return team.shortDisplayName || team.displayName || team.name || team.abbreviation || 'Equipo';
+  const aliases = Array.isArray(team.aliases) ? team.aliases : [];
+  return [
+    team.displayName, team.shortDisplayName, team.name, team.location,
+    team.abbreviation, team.nickname, ...aliases
+  ].filter(Boolean).map(String);
+}
+function searchTeamName(competitor) {
+  return searchTeamVariants(competitor)[0] || 'Equipo';
 }
 function searchMatchRecords() {
   const records = [];
@@ -2027,17 +2034,30 @@ function searchMatchRecords() {
     if (seen.has(id)) return;
     seen.add(id);
     const participants = getParticipants(event);
-    const homeName = searchTeamName(participants.home);
-    const awayName = searchTeamName(participants.away);
+    const home = participants.home || {};
+    const away = participants.away || {};
+    const homeName = searchTeamName(home);
+    const awayName = searchTeamName(away);
+    const scoreLabel = home.score != null && away.score != null
+      ? String(home.score) + ' - ' + String(away.score)
+      : 'vs';
+    const leagueName = searchLeagueName(event);
+    const dateLabel = searchDisplayDate(event);
     records.push({
       type: 'match',
       id,
       event,
       homeName,
       awayName,
-      leagueName: searchLeagueName(event),
-      dateLabel: searchDisplayDate(event),
-      phase: matchState(event)
+      leagueName,
+      dateLabel,
+      scoreLabel,
+      phase: matchState(event),
+      searchText: [
+        ...searchTeamVariants(home), ...searchTeamVariants(away),
+        leagueName, dateLabel, scoreLabel, searchPhaseLabel(matchState(event))
+      ].join(' '),
+      searchPriority: 3
     });
   };
   state.matches.forEach(add);
@@ -2049,16 +2069,29 @@ function searchTeamRecords() {
   const add = (team, event = null, leagueId = '') => {
     if (!team) return;
     const item = team.team || team;
-    const name = item.displayName || item.shortDisplayName || item.name || item.abbreviation;
+    const variants = searchTeamVariants(item);
+    const name = variants[0];
     if (!name) return;
     const id = String(item.id || team.id || '');
     const key = id || normalizeSearch(name);
     const existing = map.get(key);
     if (existing) {
       if (!existing.event && event) existing.event = event;
+      if (event && !existing.leagueId) existing.leagueId = leagueId || event._leagueId || '';
       return;
     }
-    map.set(key, { type: 'team', id: key, team: item, name, abbreviation: item.abbreviation || '', event, leagueId: leagueId || event?._leagueId || '' });
+    const resolvedLeagueId = leagueId || event?._leagueId || '';
+    map.set(key, {
+      type: 'team',
+      id: key,
+      team: item,
+      name,
+      abbreviation: item.abbreviation || '',
+      event,
+      leagueId: resolvedLeagueId,
+      searchText: variants.concat(searchLeagueName(event || {}, resolvedLeagueId)).join(' '),
+      searchPriority: 2
+    });
   };
   state.matches.forEach(event => {
     const participants = getParticipants(event);
@@ -2075,7 +2108,11 @@ function searchPlayerRecords() {
   const map = new Map();
   const add = (player, teamName, event, leagueId, teamLogo = '') => {
     if (!player) return;
-    const name = player.name || player.displayName || player.fullName || player.shortName;
+    const variants = [
+      player.name, player.displayName, player.fullName, player.shortName,
+      player.lastName, player.surname
+    ].filter(Boolean).map(String);
+    const name = variants[0];
     if (!name) return;
     const id = String(player.id || normalizeSearch(name));
     const key = id + '|' + normalizeSearch(teamName);
@@ -2088,7 +2125,12 @@ function searchPlayerRecords() {
       teamName: teamName || 'Equipo',
       teamLogo,
       leagueId: leagueId || event?._leagueId || '',
-      event
+      event,
+      searchText: variants.concat([
+        teamName, player.position, player.positionCode, player.citizenship,
+        player.nationality, player.jersey, player.number
+      ]).filter(Boolean).join(' '),
+      searchPriority: 1
     });
   };
   const event = selectedEventRecord();
@@ -2114,20 +2156,60 @@ function searchPlayerRecords() {
   return [...map.values()];
 }
 function searchRecordText(record) {
+  if (record.searchText) return record.searchText;
   if (record.type === 'match') return [record.homeName, record.awayName, record.leagueName, record.dateLabel, record.phase].join(' ');
   if (record.type === 'team') return [record.name, record.abbreviation, searchLeagueName(record.event || {}, record.leagueId)].join(' ');
   return [record.name, record.teamName, record.player?.position, record.player?.citizenship, record.player?.nationality].join(' ');
 }
+function searchEditDistance(a, b) {
+  const left = String(a || ''), right = String(b || '');
+  if (left === right) return 0;
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    let current = i;
+    for (let j = 1; j <= right.length; j++) {
+      const insert = previous[j] + 1;
+      const remove = current + 1;
+      const replace = previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1);
+      current = Math.min(insert, remove, replace);
+      previous[j - 1] = current;
+    }
+    previous[right.length] = current;
+  }
+  return previous[right.length];
+}
+function searchTermScore(haystack, term) {
+  if (!term) return 0;
+  if (haystack.includes(term)) return 5;
+  const words = haystack.split(' ').filter(Boolean);
+  if (words.some(word => word.startsWith(term))) return 3;
+  if (term.length >= 4 && words.some(word => word.length >= 4 && searchEditDistance(word, term) <= 1)) return 1;
+  return 0;
+}
 function searchRecords() {
-  const type = state.searchType || 'matches';
+  const type = state.searchType || 'all';
   const query = normalizeSearch(state.searchQuery);
-  const all = type === 'matches' ? searchMatchRecords() : type === 'teams' ? searchTeamRecords() : searchPlayerRecords();
+  const sources = type === 'all'
+    ? [...searchMatchRecords(), ...searchTeamRecords(), ...searchPlayerRecords()]
+    : type === 'matches' ? searchMatchRecords()
+      : type === 'teams' ? searchTeamRecords()
+        : searchPlayerRecords();
   if (!query) return [];
   const terms = query.split(' ').filter(Boolean);
-  return all.filter(record => {
+  return sources.map(record => {
     const haystack = normalizeSearch(searchRecordText(record));
-    return terms.every(term => haystack.includes(term));
-  }).slice(0, 24);
+    const phraseBoost = haystack.includes(query) ? 8 : 0;
+    let score = phraseBoost + Number(record.searchPriority || 0);
+    for (const term of terms) {
+      const termScore = searchTermScore(haystack, term);
+      if (!termScore) return null;
+      score += termScore;
+    }
+    return { record, score };
+  }).filter(Boolean).sort((left, right) => right.score - left.score)
+    .map(item => item.record).slice(0, 24);
 }
 function searchPhaseLabel(phase) {
   return phase === 'live' ? 'EN VIVO' : phase === 'finished' ? 'FINAL' : 'PRÓXIMO';
@@ -3063,6 +3145,7 @@ document.addEventListener('keydown', event => {
 const globalSearchInput = document.querySelector('#globalSearch');
 const clearSearchButton = document.querySelector('#clearSearch');
 const searchPlaceholders = {
+  all: 'Buscá partidos, equipos o jugadores...',
   matches: 'Buscá por equipos, torneo o fecha...',
   teams: 'Buscá un equipo...',
   players: 'Buscá un jugador...'
