@@ -58,13 +58,13 @@
           <span class="search-caption">Jugadores, equipos y partidos</span>
         </div>
         <div class="search-tabs" role="tablist" aria-label="Tipo de búsqueda">
-          <button type="button" class="search-tab active" data-search-type="matches" role="tab" aria-selected="true">PARTIDOS</button>
+          <button type="button" class="search-tab active" data-search-type="all" role="tab" aria-selected="true">TODOS</button>\n          <button type="button" class="search-tab" data-search-type="matches" role="tab" aria-selected="false">PARTIDOS</button>
           <button type="button" class="search-tab" data-search-type="teams" role="tab" aria-selected="false">EQUIPOS</button>
           <button type="button" class="search-tab" data-search-type="players" role="tab" aria-selected="false">JUGADORES</button>
         </div>
         <div class="search-input-wrap">
           <span aria-hidden="true">⌕</span>
-          <input id="globalSearch" type="search" autocomplete="off" placeholder="Buscá un partido..." aria-label="Buscar">
+          <input id="globalSearch" type="search" autocomplete="off" placeholder="Buscá partidos, equipos o jugadores..." aria-label="Buscar">
           <button id="clearSearch" type="button" aria-label="Limpiar búsqueda">×</button>
         </div>
         <div id="searchResults" class="search-results" aria-live="polite">
@@ -112,6 +112,6 @@
     </div>
   </main>
   <div id="summaryModalRoot"></div>
-  <script src="app.js?v=summary-search-no-date-20261202"></script>
+  <script src="app.js?v=search-smart-20261202"></script>
 </body>
 </html>
