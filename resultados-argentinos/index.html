@@ -61,24 +61,22 @@
         <div class="date-summary"><span class="live-dot"></span><strong id="dayMatches">—</strong> PARTIDOS <span class="summary-sep">·</span> <strong id="dayGoals">—</strong> GOLES</div>
       </section>
 
-      <section id="buscador" class="search-section" aria-label="Buscador de fútbol">
+      <section id="buscador" class="assistant-section" aria-label="Asistente de fútbol">
         <div class="search-heading">
-          <div><span class="section-kicker">BUSCADOR</span><h2>ENCONTRÁ <span>FÚTBOL</span></h2></div>
-          <span class="search-caption">Jugadores, equipos y partidos</span>
+          <div><span class="section-kicker">ASISTENTE IA</span><h2>PREGUNTALE AL <span>FÚTBOL</span></h2></div>
+          <span class="search-caption">Consultá cualquier cosa del mundo del fútbol</span>
         </div>
-        <div class="search-tabs" role="tablist" aria-label="Tipo de búsqueda">
-          <button type="button" class="search-tab active" data-search-type="all" role="tab" aria-selected="true">TODOS</button>
-          <button type="button" class="search-tab" data-search-type="matches" role="tab" aria-selected="false">PARTIDOS</button>
-          <button type="button" class="search-tab" data-search-type="teams" role="tab" aria-selected="false">EQUIPOS</button>
-          <button type="button" class="search-tab" data-search-type="players" role="tab" aria-selected="false">JUGADORES</button>
+        <div id="assistantMessages" class="assistant-messages" role="log" aria-live="polite">
+          <div class="assistant-message assistant"><span class="assistant-avatar">FA</span><div><strong>Asistente de Fútbol</strong><p>¡Hola! Preguntame sobre equipos, jugadores, historia, torneos, reglas o partidos.</p></div></div>
         </div>
-        <div class="search-input-wrap">
-          <span aria-hidden="true">⌕</span>
-          <input id="globalSearch" type="search" autocomplete="off" placeholder="Buscá partidos, equipos o jugadores..." aria-label="Buscar">
-          <button id="clearSearch" type="button" aria-label="Limpiar búsqueda">×</button>
-        </div>
-        <div id="searchResults" class="search-results" aria-live="polite">
-          <div class="search-empty">Escribí para buscar partidos, equipos o jugadores.</div>
+        <form id="assistantForm" class="assistant-form">
+          <input id="assistantInput" type="text" autocomplete="off" maxlength="500" placeholder="Ej.: ¿Quién ganó la Champions 2024?" aria-label="Preguntale al asistente de fútbol">
+          <button type="submit">ENVIAR <span>↗</span></button>
+        </form>
+        <div class="assistant-suggestions" aria-label="Preguntas sugeridas">
+          <button type="button" data-assistant-prompt="¿Cuáles son los partidos de hoy?">Partidos de hoy</button>
+          <button type="button" data-assistant-prompt="¿Quién es el máximo goleador de la historia del fútbol?">Máximos goleadores</button>
+          <button type="button" data-assistant-prompt="Explicame la regla del fuera de juego">Reglas del fútbol</button>
         </div>
       </section>
 
@@ -123,6 +121,6 @@
   </main>
   <div id="siteToast" class="site-toast" role="status" aria-live="polite"></div>
   <div id="summaryModalRoot"></div>
-  <script src="app.js?v=summary-search-year-20261202"></script>
+  <script src="app.js?v=football-ai-20261202"></script>
 </body>
 </html>
