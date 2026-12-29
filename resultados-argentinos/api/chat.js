@@ -9,6 +9,25 @@ const SYSTEM_PROMPT = [
   'No des instrucciones para apostar ni prometas ganancias; si preguntan por cuotas, explicá que pueden cambiar.',
   'Usá respuestas breves, con listas solo cuando ayuden.'
 ].join(' ');
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT = 12;
+const requestLog = new Map();
+function requestClientId(req) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  return String(forwarded || req.headers?.['x-real-ip'] || 'anonymous').split(',')[0].trim();
+}
+function isRateLimited(req) {
+  const id = requestClientId(req);
+  const now = Date.now();
+  const previous = (requestLog.get(id) || []).filter(timestamp => now - timestamp < RATE_WINDOW_MS);
+  if (previous.length >= RATE_LIMIT) {
+    requestLog.set(id, previous);
+    return true;
+  }
+  previous.push(now);
+  requestLog.set(id, previous);
+  return false;
+}
 function json(res, status, body) {
   res.status(status).json(body);
 }
@@ -18,6 +37,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return json(res, 405, { error: 'Método no permitido.' });
+  if (isRateLimited(req)) return json(res, 429, { error: 'Demasiadas consultas seguidas. Esperá un minuto e intentá de nuevo.' });
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return json(res, 503, { error: 'La IA todavía no está configurada en Vercel.' });
   try {
