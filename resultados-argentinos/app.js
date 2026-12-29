@@ -3303,9 +3303,13 @@ async function askFootballAssistant(question) {
 }
 assistantForm?.addEventListener('submit', event => {
   event.preventDefault();
-  const value = assistantInput?.value || '';
+  const value = assistantText(assistantInput?.value || '');
+  if (!value) return;
   if (assistantInput) assistantInput.value = '';
-  askFootballAssistant(value);
+  const query = /\\bf[uú]tbol\\b/i.test(value) ? value : value + ' fútbol';
+  const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+  const opened = window.open(googleUrl, '_blank', 'noopener,noreferrer');
+  if (!opened) window.location.href = googleUrl;
 });
 document.querySelectorAll('[data-assistant-prompt]').forEach(button => button.addEventListener('click', () => {
   if (!assistantInput) return;
