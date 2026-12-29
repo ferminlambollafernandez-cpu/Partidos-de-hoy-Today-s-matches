@@ -3231,6 +3231,79 @@ datePicker.addEventListener('change', () => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && state.summaryModalUrl) closeSummaryModal();
 });
+const assistantForm = document.querySelector('#assistantForm');
+const assistantInput = document.querySelector('#assistantInput');
+const assistantMessages = document.querySelector('#assistantMessages');
+const assistantHistory = [];
+function assistantText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim();
+}
+function assistantMessage(role, text) {
+  if (!assistantMessages) return;
+  const message = document.createElement('div');
+  message.className = 'assistant-message ' + (role === 'user' ? 'user' : 'assistant');
+  const label = role === 'user' ? 'Vos' : 'Asistente de Fútbol';
+  const avatar = role === 'user' ? 'TÚ' : 'FA';
+  message.innerHTML = '<span class="assistant-avatar">' + avatar + '</span><div><strong>' + label + '</strong><p>' + safe(String(text || '')).replace(/\n/g, '<br>') + '</p></div>';
+  assistantMessages.appendChild(message);
+  assistantMessages.scrollTop = assistantMessages.scrollHeight;
+}
+function assistantContext() {
+  return state.matches.slice(0, 40).map(event => {
+    const { home, away } = getParticipants(event);
+    const homeName = home.team?.displayName || home.team?.shortDisplayName || home.team?.name || 'Local';
+    const awayName = away.team?.displayName || away.team?.shortDisplayName || away.team?.name || 'Visitante';
+    const score = home.score != null && away.score != null ? home.score + '-' + away.score : 'próximo';
+    return homeName + ' ' + score + ' ' + awayName + ' · ' + searchLeagueName(event) + ' · ' + searchDisplayDate(event);
+  }).join('\n');
+}
+async function askFootballAssistant(question) {
+  const clean = assistantText(question);
+  if (!clean) return;
+  assistantHistory.push({ role: 'user', content: clean });
+  assistantMessage('user', clean);
+  if (assistantForm) assistantForm.classList.add('is-loading');
+  const submit = assistantForm?.querySelector('button[type="submit"]');
+  if (submit) { submit.disabled = true; submit.textContent = 'PENSANDO…'; }
+  const typing = document.createElement('div');
+  typing.className = 'assistant-typing';
+  typing.textContent = 'El asistente está pensando…';
+  assistantMessages?.appendChild(typing);
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: assistantHistory.slice(-12),
+        context: assistantContext(),
+        date: state.date
+      })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'No se pudo conectar con el asistente.');
+    const answer = assistantText(payload.answer);
+    if (!answer) throw new Error('El asistente no devolvió una respuesta.');
+    assistantHistory.push({ role: 'assistant', content: answer });
+    assistantMessage('assistant', answer);
+  } catch (error) {
+    assistantMessage('assistant', 'Todavía no puedo responder: ' + (error.message || 'el servicio no está configurado.') + ' Podés volver a intentarlo en unos segundos.');
+  } finally {
+    typing.remove();
+    if (assistantForm) assistantForm.classList.remove('is-loading');
+    if (submit) { submit.disabled = false; submit.innerHTML = 'ENVIAR <span>↗</span>'; }
+  }
+}
+assistantForm?.addEventListener('submit', event => {
+  event.preventDefault();
+  const value = assistantInput?.value || '';
+  if (assistantInput) assistantInput.value = '';
+  askFootballAssistant(value);
+});
+document.querySelectorAll('[data-assistant-prompt]').forEach(button => button.addEventListener('click', () => {
+  if (!assistantInput) return;
+  assistantInput.value = button.dataset.assistantPrompt || '';
+  assistantInput.focus();
+}));
 const globalSearchInput = document.querySelector('#globalSearch');
 const clearSearchButton = document.querySelector('#clearSearch');
 const searchPlaceholders = {
