@@ -62,7 +62,15 @@ module.exports = async function handler(req, res) {
       })
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) return json(res, response.status, { error: payload?.error?.message || 'OpenAI no pudo responder.' });
+    if (!response.ok) {
+      const apiMessage = payload?.error?.message || '';
+      const isBilling = response.status === 429 || /quota|credit|billing|insufficient/i.test(apiMessage);
+      return json(res, response.status, {
+        error: isBilling
+          ? 'La IA no tiene créditos disponibles en este momento.'
+          : (apiMessage || 'OpenAI no pudo responder.')
+      });
+    }
     const answer = payload.output_text || (Array.isArray(payload.output)
       ? payload.output.flatMap(item => Array.isArray(item.content) ? item.content : []).filter(item => item.type === 'output_text').map(item => item.text).join('\n')
       : '');
