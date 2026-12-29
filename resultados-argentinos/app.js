@@ -3286,7 +3286,15 @@ async function askFootballAssistant(question) {
     assistantHistory.push({ role: 'assistant', content: answer });
     assistantMessage('assistant', answer);
   } catch (error) {
-    assistantMessage('assistant', 'Todavía no puedo responder: ' + (error.message || 'el servicio no está configurado.') + ' Podés volver a intentarlo en unos segundos.');
+    assistantMessage('assistant', 'Todavía no puedo responder: ' + (error.message || 'el servicio no está configurado.') + ' Podés buscarlo gratis en Google mientras tanto.');
+    const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent(clean + ' fútbol');
+    const googleButton = document.createElement('a');
+    googleButton.className = 'assistant-google-button';
+    googleButton.href = googleUrl;
+    googleButton.target = '_blank';
+    googleButton.rel = 'noopener noreferrer';
+    googleButton.textContent = 'BUSCAR EN GOOGLE ↗';
+    assistantMessages?.appendChild(googleButton);
   } finally {
     typing.remove();
     if (assistantForm) assistantForm.classList.remove('is-loading');
