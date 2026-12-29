@@ -3034,17 +3034,18 @@ function summarySearchQuery(event) {
   const homeName = participants.home.team?.displayName || participants.home.team?.shortDisplayName || participants.home.team?.name || 'Local';
   const awayName = participants.away.team?.displayName || participants.away.team?.shortDisplayName || participants.away.team?.name || 'Visitante';
   const competition = getCompetition(event);
-  const league = event.league?.name
-    || competition.league?.name
-    || competition.league?.shortName
-    || LEAGUES.find(item => item.id === event._leagueId)?.name
-    || '';
-  const round = competition.round?.displayName || competition.round?.name || '';
+  const dateValue = event.date || competition.date || event.startDate;
+  let year = '';
+  if (dateValue) {
+    try {
+      year = new Intl.DateTimeFormat('en', { timeZone: TIME_ZONE, year: 'numeric' }).format(new Date(dateValue));
+    } catch { /* Se mantiene la búsqueda sin año si la fecha no es válida. */ }
+  }
   const scores = eventScore(event);
   const score = scores[0] != null && scores[1] != null
     ? String(scores[0]) + ' ' + String(scores[1])
     : '';
-  return [homeName, score, awayName, 'resumen', league, round]
+  return [homeName, score, awayName, 'resumen', year]
     .filter(Boolean).join(' ');
 }
 function renderMatchSummary(event) {
