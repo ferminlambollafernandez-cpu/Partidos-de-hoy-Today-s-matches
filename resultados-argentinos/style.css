@@ -435,3 +435,6 @@ h1{font-size:64px;letter-spacing:.8px;text-shadow:0 8px 38px rgba(0,0,0,.28)}.he
 .assistant-suggestions button:hover{border-color:var(--sky);color:var(--sky)}
 .assistant-typing{padding:4px;color:var(--muted);font-size:8px;font-style:italic}
 @media(max-width:700px){.assistant-section{margin:14px 0 22px;padding:17px 14px}.assistant-message{max-width:95%}.assistant-form{align-items:stretch;flex-direction:column;padding:9px}.assistant-form button{width:100%}.assistant-form input{min-height:30px}}
+
+.assistant-google-button{justify-self:start;display:inline-flex;align-items:center;padding:8px 11px;border:1px solid rgba(121,215,237,.3);border-radius:6px;background:rgba(121,215,237,.08);color:var(--sky);font-size:8px;font-weight:900;letter-spacing:.8px;text-decoration:none}
+.assistant-google-button:hover{border-color:var(--yellow);background:rgba(255,211,72,.1);color:var(--yellow)}
